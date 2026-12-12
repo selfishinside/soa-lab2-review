@@ -1,0 +1,30 @@
+# Maven
+target/
+
+# Local runtime
+.runtime/
+
+# Node.js
+node_modules/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.key
+*.p12
+*.jks
+*.pem
+*.pfx
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db

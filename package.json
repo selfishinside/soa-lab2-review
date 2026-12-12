@@ -1,0 +1,10 @@
+{
+  "name": "soa-lab2-local",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "start": "node scripts/local.mjs start",
+    "stop": "node scripts/local.mjs stop"
+  }
+}

@@ -1,0 +1,624 @@
+
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+
+  <title>Кадровый учёт</title>
+
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="core.js"></script>
+  <script defer src="app.js"></script>
+</head>
+
+<body>
+
+<header class="topbar">
+  <div class="brand-block">
+    <span class="brand-mark" aria-hidden="true">HR</span>
+
+    <div>
+      <span class="brand">Кадровый учёт</span>
+      <span class="brand-caption">
+        SOA · управление сотрудниками
+      </span>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- Вкладки -->
+  <div class="tabs" role="tablist" aria-label="Разделы">
+    <button
+            type="button"
+            role="tab"
+            id="workers-tab"
+            aria-selected="true"
+            aria-controls="workers-panel">
+      Работники
+    </button>
+
+    <button
+            type="button"
+            role="tab"
+            id="index-tab"
+            aria-selected="false"
+            aria-controls="index-panel"
+            tabindex="-1">
+      Индексация
+    </button>
+  </div>
+
+  <!-- Работники -->
+  <section
+          id="workers-panel"
+          role="tabpanel"
+          aria-labelledby="workers-tab">
+
+    <div class="heading">
+      <div>
+        <span class="eyebrow">Workers service</span>
+        <h1>Работники</h1>
+        <p id="record-count">Данные ещё не загружены</p>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="refresh">
+          Обновить
+        </button>
+
+        <button type="button" class="primary" id="create">
+          Добавить работника
+        </button>
+      </div>
+    </div>
+
+    <!-- Поиск и фильтрация -->
+    <form id="search-form">
+      <fieldset id="search-fields">
+
+        <div class="search-line">
+          <label class="grow">
+            Имя
+            <input
+                    name="name"
+                    type="search"
+                    placeholder="Поиск по имени">
+          </label>
+
+          <label>
+            ID
+            <input
+                    name="id"
+                    type="text"
+                    inputmode="numeric"
+                    pattern="[0-9]+">
+          </label>
+
+          <button class="primary" type="submit">
+            Найти
+          </button>
+
+          <button type="reset">
+            Сбросить
+          </button>
+        </div>
+
+        <details id="filters">
+          <summary>Все фильтры</summary>
+
+          <div class="filter-grid" id="filter-grid">
+            <label>
+              Организация
+              <input
+                      name="organizationId"
+                      type="text"
+                      inputmode="numeric"
+                      pattern="[0-9]+"
+                      placeholder="Все организации">
+            </label>
+          </div>
+        </details>
+
+        <details id="sorting">
+          <summary>
+            Порядок сортировки
+            <span id="sort-count"></span>
+          </summary>
+
+          <div id="sort-rows"></div>
+
+          <button id="sort-add" type="button">
+            Добавить поле
+          </button>
+        </details>
+
+      </fieldset>
+    </form>
+
+    <div
+            id="list-message"
+            class="message"
+            role="status"
+            aria-live="polite"
+            hidden>
+    </div>
+
+    <!-- Таблица работников -->
+    <section
+            id="list-section"
+            aria-label="Список работников"
+            aria-busy="false">
+
+      <div
+              class="table-scroll"
+              tabindex="0"
+              role="region"
+              aria-label="Таблица работников">
+
+        <table>
+          <thead>
+          <tr id="table-head"></tr>
+          </thead>
+
+          <tbody id="workers-body"></tbody>
+        </table>
+      </div>
+
+      <!-- Пагинация -->
+      <div class="pagination">
+        <span id="page-info">Страница 1</span>
+        <div class="actions">
+          <label class="inline-label">
+            На странице
+            <select
+                    id="page-size"
+                    aria-label="Работников на странице">
+              <option>10</option>
+              <option selected>20</option>
+              <option>50</option>
+              <option>100</option>
+            </select>
+          </label>
+
+          <button id="previous" type="button" disabled>
+            Назад
+          </button>
+
+          <label class="inline-label">
+            Страница
+            <input
+                    id="page-number"
+                    aria-label="Номер страницы"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value="1">
+          </label>
+
+          <button id="page-go" type="button">
+            Перейти
+          </button>
+
+          <button id="next" type="button" disabled>
+            Вперёд
+          </button>
+
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Статистика -->
+    <details id="statistics">
+      <summary>Статистика</summary>
+
+      <section
+              aria-label="Статистика работников"
+              class="statistics-content">
+
+        <button type="button" id="statistics-refresh">
+          Рассчитать
+        </button>
+
+        <dl class="metrics">
+          <div>
+            <dt>Средняя зарплата</dt>
+            <dd id="average">—</dd>
+          </div>
+
+          <div>
+            <dt>Максимальная должность</dt>
+            <dd id="max-position">—</dd>
+          </div>
+        </dl>
+
+        <div
+                id="statistics-message"
+                class="message"
+                role="status"
+                hidden>
+        </div>
+
+        <form id="below-form" class="compact-form">
+          <label>
+            Зарплата меньше
+            <input
+                    name="salary"
+                    type="text"
+                    inputmode="numeric"
+                    maxlength="19"
+                    pattern="[0-9]+"
+                    required>
+          </label>
+
+          <button type="submit">
+            Подсчитать
+          </button>
+
+          <output
+                  id="below-result"
+                  aria-live="polite">—</output>
+        </form>
+
+        <div
+                id="below-message"
+                class="message"
+                role="status"
+                hidden>
+        </div>
+
+      </section>
+    </details>
+
+  </section>
+
+  <!-- Индексация и организации -->
+  <section
+          id="index-panel"
+          role="tabpanel"
+          aria-labelledby="index-tab"
+          hidden>
+
+    <div class="heading">
+      <div>
+        <span class="eyebrow">HR service</span>
+        <h1>Зарплата и организации</h1>
+        <p>
+          Индексация зарплаты и управление составом организаций
+        </p>
+      </div>
+    </div>
+
+    <div class="operations-grid">
+      <section class="operation-card index-tool" aria-labelledby="index-title">
+        <div class="card-heading">
+          <div>
+            <span class="step-mark">01</span>
+            <h2 id="index-title">Индексация</h2>
+            <p>Умножает зарплату одного работника или всего состава.</p>
+          </div>
+        </div>
+
+        <form id="index-form">
+          <fieldset>
+            <div class="segmented" role="radiogroup" aria-label="Объект индексации">
+              <label><input type="radio" name="scope" value="worker" checked><span>Работник</span></label>
+              <label><input type="radio" name="scope" value="organization"><span>Организация</span></label>
+            </div>
+
+            <div class="form-stack">
+              <label id="index-worker-target">
+                <span id="index-id-label">ID работника</span>
+                <input name="targetId" type="text" inputmode="numeric" pattern="[0-9]+" required placeholder="Например, 42">
+              </label>
+
+              <label id="index-organization-target" hidden>
+                Организация
+                <select id="index-organization-select"></select>
+              </label>
+
+              <label>
+                Коэффициент
+                <input name="coeff" type="number" required min="0" step="any" value="1.1">
+                <small>Например, 1.1 повысит зарплату на 10%</small>
+              </label>
+
+              <button type="submit" class="primary wide">Индексировать</button>
+            </div>
+          </fieldset>
+        </form>
+
+        <div id="index-message" class="message" role="status" hidden></div>
+      </section>
+
+      <section class="operation-card organization-section" aria-labelledby="organization-title">
+        <div class="card-heading split">
+          <div>
+            <span class="step-mark">02</span>
+            <h2 id="organization-title">Организации</h2>
+            <p>Выберите организацию и перейдите к её составу.</p>
+          </div>
+          <button type="button" id="organizations-refresh" class="icon-button" aria-label="Обновить организации">↻</button>
+        </div>
+
+        <div class="organization-overview">
+          <label>
+            Организация
+            <select id="organization-select" aria-label="Выбрать организацию"></select>
+          </label>
+          <div class="organization-stat">
+            <span>Состав</span>
+            <strong id="organization-members">—</strong>
+          </div>
+          <button type="button" id="organization-workers">Открыть список</button>
+        </div>
+
+        <div id="organizations-message" class="message" role="status" hidden></div>
+      </section>
+    </div>
+
+    <section class="transfer-card" aria-labelledby="transfer-title">
+      <div class="card-heading">
+        <div>
+          <span class="step-mark">03</span>
+          <h2 id="transfer-title">Назначение в организацию</h2>
+          <p>Найдите работника по имени или ID. Список разбит на страницы и не перегружает интерфейс.</p>
+        </div>
+      </div>
+
+      <div class="transfer-layout">
+        <div class="worker-picker">
+          <form id="worker-picker-form" class="picker-search">
+            <label>
+              Поиск работника
+              <span class="input-action">
+                <input id="worker-picker-search" type="search" placeholder="Имя или точный ID">
+                <button type="submit">Найти</button>
+              </span>
+            </label>
+          </form>
+
+          <div id="worker-picker-results" class="picker-results" aria-live="polite"></div>
+
+          <div class="picker-pagination">
+            <button type="button" id="worker-picker-prev">← Назад</button>
+            <span id="worker-picker-page">Страница 1</span>
+            <button type="button" id="worker-picker-next">Вперёд →</button>
+          </div>
+        </div>
+
+        <form id="membership-form" class="transfer-form">
+          <fieldset>
+            <input name="workerId" type="hidden" required>
+
+            <div class="selected-worker" id="selected-worker">
+              <span>Выбранный работник</span>
+              <strong>Не выбран</strong>
+            </div>
+
+            <label>
+              Целевая организация
+              <select id="membership-organization-select"></select>
+            </label>
+
+            <label id="membership-new-organization" hidden>
+              ID новой организации
+              <input name="organizationId" type="text" inputmode="numeric" pattern="[0-9]+" placeholder="Например, 12">
+            </label>
+
+            <button type="submit" class="primary wide" disabled id="membership-submit">Назначить</button>
+          </fieldset>
+        </form>
+      </div>
+
+      <div id="membership-message" class="message" role="status" hidden></div>
+    </section>
+  </section>
+
+</main>
+
+<footer>
+  <span id="connection-label"></span>
+  <span>Workers API · HR API</span>
+</footer>
+
+<!-- Добавление и редактирование работника -->
+<dialog id="editor-dialog" aria-labelledby="editor-title">
+  <form id="editor-form">
+
+    <div class="dialog-heading">
+      <h2 id="editor-title">Новый работник</h2>
+
+      <button type="button" data-close="editor-dialog">
+        Закрыть
+      </button>
+    </div>
+
+    <fieldset id="editor-fields">
+      <div class="editor-grid">
+
+        <label>
+          ID
+          <input
+                  name="id"
+                  readonly
+                  placeholder="Автоматически">
+        </label>
+
+        <label>
+          Дата создания
+          <input
+                  name="creationDate"
+                  readonly
+                  placeholder="Автоматически">
+        </label>
+
+        <!-- Имя -->
+        <label class="full">
+          Имя *
+          <input
+                  name="name"
+                  type="text"
+                  required
+                  maxlength="30"
+                  title="До 30 символов: буквы, пробел, дефис и апостроф">
+        </label>
+
+        <!-- Координата X: Long -->
+        <label>
+          X *
+          <input
+                  name="x"
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="20"
+                  required
+                  title="Целое число Long, не более 225">
+        </label>
+
+        <!-- Координата Y: float -->
+        <label>
+          Y *
+          <input
+                  name="y"
+                  type="text"
+                  inputmode="decimal"
+                  maxlength="47"
+                  required
+                  title="Вещественное число, максимум 6 знаков после запятой">
+        </label>
+
+        <!-- Зарплата: положительный Long -->
+        <label>
+          Зарплата *
+          <input
+                  name="salary"
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="19"
+                  required
+                  title="Положительное целое число Long">
+        </label>
+
+        <div id="editor-organization-section" class="full editor-organization">
+          <label>
+            Организация *
+            <select id="editor-organization" name="organizationChoice" required></select>
+          </label>
+
+          <label id="editor-new-organization" hidden>
+            ID новой организации *
+            <input name="newOrganizationId" type="text" inputmode="numeric" pattern="[0-9]+" placeholder="Например, 12">
+          </label>
+
+          <small>Новый работник будет сразу назначен в выбранную организацию.</small>
+        </div>
+
+        <label>
+          Должность
+          <select name="position" id="editor-position">
+          </select>
+        </label>
+
+        <label>
+          Статус
+          <select name="status" id="editor-status">
+          </select>
+        </label>
+
+      </div>
+
+      <!-- Персональные данные -->
+      <label class="person-toggle">
+        <input type="checkbox" name="hasPerson">
+        Персональные данные
+      </label>
+
+      <fieldset id="person-fields" disabled hidden>
+        <div class="editor-grid">
+
+          <label class="full">
+            Паспорт
+            <input
+                    name="passportID"
+                    type="text"
+                    minlength="6"
+                    maxlength="20"
+                    pattern="[A-Z0-9]{6,20}"
+                    title="От 6 до 20 латинских букв и цифр">
+          </label>
+
+          <label>
+            Цвет глаз
+            <select
+                    name="eyeColor"
+                    id="editor-eye-color">
+            </select>
+          </label>
+
+          <label>
+            Гражданство
+            <select
+                    name="nationality"
+                    id="editor-nationality">
+            </select>
+          </label>
+
+        </div>
+      </fieldset>
+
+    </fieldset>
+
+    <div
+            id="editor-message"
+            class="message"
+            role="status"
+            hidden>
+    </div>
+
+    <div class="dialog-footer">
+      <button type="button" data-close="editor-dialog">
+        Отмена
+      </button>
+
+      <button
+              type="submit"
+              class="primary"
+              id="save-worker">
+        Сохранить
+      </button>
+    </div>
+
+  </form>
+</dialog>
+
+<!-- Подтверждение действий -->
+<dialog id="confirm-dialog" aria-labelledby="confirm-title">
+  <form method="dialog">
+
+    <h2 id="confirm-title">Подтверждение</h2>
+
+    <p id="confirm-text"></p>
+
+    <div class="dialog-footer">
+      <button value="cancel" autofocus>
+        Отмена
+      </button>
+
+      <button
+              id="confirm-accept"
+              value="confirm"
+              class="danger">
+        Подтвердить
+      </button>
+    </div>
+
+  </form>
+</dialog>
+
+</body>
+</html>
