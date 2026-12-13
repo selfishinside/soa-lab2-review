@@ -7,6 +7,8 @@ import java.util.function.Supplier;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestClient;
+import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import ru.itmo.soa.hr.dto.IndexResultDto;
@@ -14,12 +16,16 @@ import ru.itmo.soa.hr.dto.WorkerDto;
 import ru.itmo.soa.hr.dto.WorkerUpdateDto;
 import ru.itmo.soa.hr.exception.ApiException;
 
+@Component
 public final class WorkersClient {
 
     private final RestClient client;
     private final String baseUrl;
 
-    public WorkersClient(RestClient client, URI baseUri) {
+    public WorkersClient(
+            @Qualifier("workersRestClient") RestClient client,
+            @Qualifier("workersBaseUri") URI baseUri
+    ) {
         this.client = client;
         this.baseUrl = baseUri.toString().replaceAll("/+$", "");
     }

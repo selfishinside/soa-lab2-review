@@ -33,7 +33,7 @@ public class WorkersClientConfiguration {
     }
 
     @Bean
-    public WorkersClient workersClient(RestClient workersRestClient) {
+    public URI workersBaseUri() {
         URI baseUri = URI.create(setting(
                 "workers.base.url",
                 "WORKERS_BASE_URL",
@@ -41,10 +41,12 @@ public class WorkersClientConfiguration {
         ));
 
         if (!"https".equals(baseUri.getScheme())) {
-            throw new IllegalArgumentException("workers.base.url must use HTTPS");
+            throw new IllegalArgumentException(
+                    "workers.base.url must use HTTPS"
+            );
         }
 
-        return new WorkersClient(workersRestClient, baseUri);
+        return baseUri;
     }
 
     private static void configureTrustStore(HttpClient.Builder httpClient) throws Exception {

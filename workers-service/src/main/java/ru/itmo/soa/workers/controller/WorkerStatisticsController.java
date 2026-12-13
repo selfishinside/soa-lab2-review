@@ -1,5 +1,6 @@
 package ru.itmo.soa.workers.controller;
 
+import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -14,7 +15,8 @@ import ru.itmo.soa.workers.validation.Validation;
 
 @Path("/workers")
 @Produces(MediaType.APPLICATION_JSON)
-public final class WorkerStatisticsController {
+@RequestScoped
+public class WorkerStatisticsController {
 
     @Inject
     private WorkerStatisticsService service;

@@ -1,5 +1,6 @@
 package ru.itmo.soa.workers.controller;
 
+import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -14,7 +15,8 @@ import ru.itmo.soa.workers.validation.Validation;
 
 @Path("/internal/organizations")
 @Produces(MediaType.APPLICATION_JSON)
-public final class IndexController {
+@RequestScoped
+public class IndexController {
 
     @Inject
     private IndexService service;

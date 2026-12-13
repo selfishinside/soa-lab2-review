@@ -2,6 +2,7 @@ package ru.itmo.soa.workers.exception;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -12,7 +13,8 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 @Provider
-public final class GlobalExceptionMapper implements ExceptionMapper<Throwable> {
+@ApplicationScoped
+public class GlobalExceptionMapper implements ExceptionMapper<Throwable> {
 
     private static final Logger LOG = Logger.getLogger(GlobalExceptionMapper.class.getName());
     private static final ObjectMapper MAPPER = new ObjectMapper();

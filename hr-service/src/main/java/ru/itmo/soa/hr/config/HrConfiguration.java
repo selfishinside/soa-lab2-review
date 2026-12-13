@@ -1,12 +1,9 @@
 package ru.itmo.soa.hr.config;
 
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.ComponentScan;
 
 @Configuration
-@Import({
-        HrWebConfiguration.class,
-        WorkersClientConfiguration.class
-})
+@ComponentScan("ru.itmo.soa.hr")
 public class HrConfiguration {
 }

@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
@@ -28,7 +29,8 @@ import ru.itmo.soa.workers.validation.Validation;
 
 @Path("/workers")
 @Produces(MediaType.APPLICATION_JSON)
-public final class WorkerController {
+@RequestScoped
+public class WorkerController {
 
     @Inject
     private WorkerService service;
