@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync, openSync, closeSync, unlinkSync, copyFileSync, mkdirSync } from 'node:fs';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import net from 'node:net';
@@ -60,8 +60,20 @@ if (process.argv[2] === 'stop') {
     token = readFileSync(tokenFile, 'utf8').trim();
   }
   if (!token || token === 'local-development-token') throw new Error('Set a private internal token.');
-  copyFileSync(hrWar, path.join(wildfly, 'standalone/deployments/hr.war'));
-  writeFileSync(path.join(wildfly, 'standalone/deployments/hr.war.dodeploy'), '');
+  const deployCli = path.join(runtime, 'deploy-hr.cli');
+
+  writeFileSync(deployCli, [
+    'embed-server --server-config=standalone.xml --std-out=echo',
+    `deploy "${hrWar}" --force`,
+    'stop-embedded-server',
+    ''
+  ].join('\n'));
+
+  execFileSync(
+      path.join(wildfly, 'bin/jboss-cli.sh'),
+      [`--file=${deployCli}`],
+      { cwd: root, stdio: 'inherit' }
+  );
   const entries = [];
   const start = (name, command, args, extraEnv = {}) => {
     const log = openSync(path.join(runtime, `logs/${name}.log`), 'a');

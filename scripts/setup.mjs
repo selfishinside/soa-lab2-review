@@ -37,6 +37,7 @@ writeFileSync(cli, [
   '/subsystem=jmx/remoting-connector=jmx:remove',
   '/subsystem=metrics:remove',
   '/subsystem=health:remove',
+  '/subsystem=deployment-scanner/scanner=default:remove',
   '/core-service=management/management-interface=http-interface:remove',
   'run-batch',
   'stop-embedded-server', ''
