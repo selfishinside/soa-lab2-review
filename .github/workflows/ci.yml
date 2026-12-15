@@ -131,3 +131,72 @@ jobs:
       - name: Stop integration environment
         if: always()
         run: docker compose down
+
+  deploy:
+    name: Deploy to VPS
+    needs: build
+
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' || github.ref == 'refs/heads/lab3' && github.event_name == 'workflow_dispatch'
+
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+
+    concurrency:
+      group: soa-lab3-production
+      cancel-in-progress: false
+
+    steps:
+      - name: Download deployment release
+        uses: actions/download-artifact@v8
+        with:
+          name: soa-lab3-release
+          path: release
+
+      - name: Verify release revision
+        run: |
+          test "$(cat release/REVISION)" = "$GITHUB_SHA"
+
+      - name: Package release
+        run: |
+          tar -cf "$RUNNER_TEMP/soa-lab3-release.tar" \
+            -C release \
+            images.tar.gz \
+            config.tar.gz \
+            REVISION
+
+      - name: Deploy over SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+
+          : "${VPS_HOST:?Missing VPS_HOST}"
+          : "${VPS_USER:?Missing VPS_USER}"
+          : "${VPS_SSH_KEY:?Missing VPS_SSH_KEY}"
+          : "${VPS_KNOWN_HOSTS:?Missing VPS_KNOWN_HOSTS}"
+
+          umask 077
+          mkdir -p ~/.ssh
+
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+          chmod 600 ~/.ssh/deploy_key
+
+          ssh -T \
+            -i ~/.ssh/deploy_key \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            -o ServerAliveInterval=30 \
+            -o ServerAliveCountMax=5 \
+            "$VPS_USER@$VPS_HOST" \
+            < "$RUNNER_TEMP/soa-lab3-release.tar"
+
+      - name: Cleanup SSH credentials
+        if: always()
+        run: rm -f ~/.ssh/deploy_key ~/.ssh/known_hosts
