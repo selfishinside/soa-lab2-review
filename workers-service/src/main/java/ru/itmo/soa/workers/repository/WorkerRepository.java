@@ -15,7 +15,5 @@ public interface WorkerRepository {
 
     void delete(WorkerEntity worker);
 
-    void includeInOrganizationOne(long workerId);
-
     void deleteMembership(long workerId);
 }

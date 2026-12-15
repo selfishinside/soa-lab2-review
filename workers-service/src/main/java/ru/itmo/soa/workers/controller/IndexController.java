@@ -15,10 +15,12 @@ import java.util.List;
 import ru.itmo.soa.workers.dto.SalaryChangeDto;
 import ru.itmo.soa.workers.exception.ApiException;
 import ru.itmo.soa.workers.service.IndexService;
+import ru.itmo.soa.workers.security.InternalApi;
 
 @Path("/internal")
 @Produces(MediaType.APPLICATION_JSON)
 @RequestScoped
+@InternalApi
 public class IndexController {
 
     @Inject

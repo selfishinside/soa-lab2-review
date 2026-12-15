@@ -54,7 +54,6 @@
 
   const INT64_MIN = -9223372036854775808n;
   const INT64_MAX = 9223372036854775807n;
-  const FLOAT32_MAX = 3.4028234663852886e38;
   const NAME_PATTERN = /^\p{L}+(?:[ '\u2019-]\p{L}+)*$/u;
 
   function integer(value, label, min = -2147483648, max = 2147483647) {
@@ -95,16 +94,14 @@
   function decimal(value, label) {
     const text = String(value).trim().replace(',', '.');
 
-    if (!/^-?\d{1,39}(?:\.\d{1,6})?$/.test(text)) {
-      throw new Error(
-          `${label}: требуется число, не более 6 цифр после точки или запятой.`
-      );
+    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) {
+      throw new Error(`${label}: требуется вещественное число.`);
     }
 
     const number = Number(text);
 
-    if (!Number.isFinite(number) || Math.abs(number) > FLOAT32_MAX) {
-      throw new Error(`${label}: число выходит за диапазон Java float.`);
+    if (!Number.isFinite(number)) {
+      throw new Error(`${label}: требуется конечное число Double.`);
     }
 
     return number;
@@ -196,11 +193,11 @@
       name: workerName(values.name),
 
       coordinates: {
-        x: longInteger(values.x, 'X', INT64_MIN, 225n),
+        x: longInteger(values.x, 'X', -2147483648n, 225n),
         y: decimal(values.y, 'Y')
       },
 
-      salary: longInteger(values.salary, 'Зарплата', 1n),
+      salary: longInteger(values.salary, 'Зарплата', 1n, 2147483647n),
 
       position: values.position || null,
       status: values.status || null,
@@ -228,10 +225,10 @@
     };
 
     const numeric = {
-      salaryMin: [1n, INT64_MAX],
-      salaryMax: [1n, INT64_MAX],
-      coordinatesXMin: [INT64_MIN, 225n],
-      coordinatesXMax: [INT64_MIN, 225n]
+      salaryMin: [1n, 2147483647n],
+      salaryMax: [1n, 2147483647n],
+      coordinatesXMin: [-2147483648n, 225n],
+      coordinatesXMax: [-2147483648n, 225n]
     };
 
     for (const [key, limits] of Object.entries(numeric)) {
@@ -247,7 +244,7 @@
     }
 
     if (values.id !== '' && values.id != null) {
-      data.id = int64(values.id, 'ID');
+      data.id = longInteger(values.id, 'ID', 1n, 2147483647n);
     }
 
     for (const key of [
@@ -366,6 +363,7 @@
       403: 'Доступ запрещён.',
       404: 'Ресурс не найден.',
       405: 'Этот HTTP-метод не поддерживается.',
+      409: 'Данные изменились другим запросом. Повторите операцию.',
       415: 'Неподдерживаемый формат данных.',
       422: 'Данные нарушают ограничения полей.',
       500: 'Внутренняя ошибка сервиса.',

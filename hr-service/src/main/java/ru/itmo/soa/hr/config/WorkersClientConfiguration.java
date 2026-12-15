@@ -27,8 +27,22 @@ public class WorkersClientConfiguration {
 
         configureTrustStore(httpClient);
 
+        JdkClientHttpRequestFactory requestFactory =
+                new JdkClientHttpRequestFactory(httpClient.build());
+
+        requestFactory.setReadTimeout(Duration.ofSeconds(5));
+
+        String token = System.getenv("WORKERS_INTERNAL_TOKEN");
+
+        if (token == null || token.isBlank()) {
+            throw new IllegalStateException(
+                    "WORKERS_INTERNAL_TOKEN is not configured"
+            );
+        }
+
         return RestClient.builder()
-                .requestFactory(new JdkClientHttpRequestFactory(httpClient.build()))
+                .requestFactory(requestFactory)
+                .defaultHeader("X-Internal-Token", token)
                 .build();
     }
 

@@ -1193,7 +1193,8 @@ $('#below-form').onsubmit = async event => {
     const salary = C.longInteger(
         form.elements.salary.value,
         'Зарплата',
-        1n
+        -2147483648n,
+        2147483647n
     );
 
     const { data } = await request(
@@ -1253,7 +1254,9 @@ $('#index-form').onsubmit = async event => {
     const rawId = all
         ? $('#index-organization-select').value
         : data.targetId;
-    const id = C.int64(rawId, all ? 'ID организации' : 'ID работника');
+    const id = all
+        ? C.int64(rawId, 'ID организации')
+        : C.longInteger(rawId, 'ID работника', 1n, 2147483647n);
     const coeff = Number(data.coeff);
 
     if (!Number.isFinite(coeff) || coeff <= 0) {
@@ -1585,7 +1588,7 @@ async function loadWorkerPicker(page = 1) {
 
     if (workerPickerQuery) {
       if (/^\d+$/.test(workerPickerQuery)) {
-        search.id = C.int64(workerPickerQuery, 'ID работника');
+        search.id = C.longInteger(workerPickerQuery, 'ID работника', 1n, 2147483647n);
       } else {
         search.name = workerPickerQuery;
       }
@@ -1648,9 +1651,11 @@ $('#membership-form').onsubmit = async event => {
   mutationBusy = true;
 
   try {
-    const workerId = C.int64(
+    const workerId = C.longInteger(
         data.workerId,
-        'ID работника'
+        'ID работника',
+        1n,
+        2147483647n
     );
 
     const organizationId = selectedOrganizationId(
@@ -1712,85 +1717,43 @@ function passportChars(text) {
       .slice(0, 20);
 }
 
-function unsignedLongChars(text, previous = '') {
-  const result = text
-      .replace(/\D/g, '')
-      .slice(0, 19);
-
-  if (
-      result &&
-      BigInt(result) > 9223372036854775807n
-  ) {
+function unsignedIntChars(text, previous = '') {
+  if (!/^\d*$/.test(text)) {
     return previous;
   }
 
-  return result;
-}
-
-
-function signedLongChars(
-    text,
-    previous = '',
-    max = 9223372036854775807n
-) {
-  let result = '';
-  let digits = 0;
-
-  for (const char of text) {
-    if (char === '-' && result === '') {
-      result = '-';
-    } else if (
-        char >= '0' &&
-        char <= '9' &&
-        digits < 19
-    ) {
-      result += char;
-      digits++;
-    }
+  if (text && BigInt(text) > 2147483647n) {
+    return previous;
   }
 
-  // Удаляем ведущие нули
-  result = result.replace(/^(-?)0+(?=\d)/, '$1');
+  return text;
+}
 
-  if (result !== '' && result !== '-') {
-    const value = BigInt(result);
+function signedIntChars(
+    text,
+    previous = '',
+    max = 2147483647n
+) {
+  if (!/^-?\d*$/.test(text)) {
+    return previous;
+  }
 
-    if (
-        value < -9223372036854775808n ||
-        value > max
-    ) {
+  if (text !== '' && text !== '-') {
+    const value = BigInt(text);
+
+    if (value < -2147483648n || value > max) {
       return previous;
     }
   }
 
-  return result;
+  return text;
 }
 
+function doubleChars(text, previous = '') {
+  const result = text.replace(',', '.');
 
-function floatChars(text) {
-  let result = '';
-  let intDigits = 0;
-  let decimalDigits = 0;
-  let decimalStarted = false;
-
-  for (const char of text) {
-    if (char === '-' && result === '') {
-      result = '-';
-    } else if (
-        (char === ',' || char === '.') &&
-        !decimalStarted
-    ) {
-      decimalStarted = true;
-      result += '.';
-    } else if (char >= '0' && char <= '9') {
-      if (decimalStarted && decimalDigits < 6) {
-        result += char;
-        decimalDigits++;
-      } else if (!decimalStarted && intDigits < 39) {
-        result += char;
-        intDigits++;
-      }
-    }
+  if (!/^[+-]?(?:(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d*)?|\.)?$/.test(result)) {
+    return previous;
   }
 
   return result;
@@ -1804,7 +1767,11 @@ function sanitizeInput(
 ) {
   input.type = 'text';
   input.inputMode = inputMode;
-  input.maxLength = maxLength;
+  if (maxLength == null) {
+    input.removeAttribute('maxlength');
+  } else {
+    input.maxLength = maxLength;
+  }
 
   let previous = input.value;
 
@@ -1857,18 +1824,16 @@ sanitizeInput(editor.name, nameChars, 'text', 30);
 sanitizeInput(
     editor.x,
     (text, previous) =>
-        signedLongChars(text, previous, 225n),
-    'numeric',
-    20
+        signedIntChars(text, previous, 225n),
+    'numeric'
 );
 
-sanitizeInput(editor.y, floatChars, 'decimal', 47);
+sanitizeInput(editor.y, doubleChars, 'decimal');
 
 sanitizeInput(
     editor.salary,
-    unsignedLongChars,
-    'numeric',
-    19
+    unsignedIntChars,
+    'numeric'
 );
 
 sanitizeInput(
@@ -1878,12 +1843,17 @@ sanitizeInput(
     20
 );
 
+sanitizeInput(
+    $('#search-form').elements.id,
+    unsignedIntChars,
+    'numeric'
+);
+
 for (const name of ['salaryMin', 'salaryMax']) {
   sanitizeInput(
       $('#search-form').elements[name],
-      unsignedLongChars,
-      'numeric',
-      19
+      unsignedIntChars,
+      'numeric'
   );
 }
 
@@ -1894,9 +1864,8 @@ for (const name of [
   sanitizeInput(
       $('#search-form').elements[name],
       (text, previous) =>
-          signedLongChars(text, previous, 225n),
-      'numeric',
-      20
+          signedIntChars(text, previous, 225n),
+      'numeric'
   );
 }
 
@@ -1906,17 +1875,15 @@ for (const name of [
 ]) {
   sanitizeInput(
       $('#search-form').elements[name],
-      floatChars,
-      'decimal',
-      47
+      doubleChars,
+      'decimal'
   );
 }
 
 sanitizeInput(
     $('#below-form').elements.salary,
-    unsignedLongChars,
-    'numeric',
-    19
+    signedIntChars,
+    'numeric'
 );
 
 $('#search-form').addEventListener(

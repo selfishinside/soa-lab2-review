@@ -250,8 +250,7 @@
                     name="salary"
                     type="text"
                     inputmode="numeric"
-                    maxlength="19"
-                    pattern="[0-9]+"
+                    pattern="-?[0-9]+"
                     required>
           </label>
 
@@ -468,40 +467,37 @@
                   title="До 30 символов: буквы, пробел, дефис и апостроф">
         </label>
 
-        <!-- Координата X: Long -->
+        <!-- Координата X: Integer -->
         <label>
           X *
           <input
                   name="x"
                   type="text"
                   inputmode="numeric"
-                  maxlength="20"
                   required
-                  title="Целое число Long, не более 225">
+                  title="Целое число Integer от -2147483648 до 225">
         </label>
 
-        <!-- Координата Y: float -->
+        <!-- Координата Y: Double -->
         <label>
           Y *
           <input
                   name="y"
                   type="text"
                   inputmode="decimal"
-                  maxlength="47"
                   required
-                  title="Вещественное число, максимум 6 знаков после запятой">
+                  title="Конечное вещественное число Double">
         </label>
 
-        <!-- Зарплата: положительный Long -->
+        <!-- Зарплата: положительный Integer -->
         <label>
           Зарплата *
           <input
                   name="salary"
                   type="text"
                   inputmode="numeric"
-                  maxlength="19"
                   required
-                  title="Положительное целое число Long">
+                  title="Целое число от 1 до 2147483647">
         </label>
 
         <div id="editor-organization-section" class="full editor-organization">

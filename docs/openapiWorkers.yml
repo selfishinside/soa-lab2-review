@@ -8,6 +8,12 @@ servers:
   - url: /api/v1
     description: HTTPS через общий адрес приложения (локально https://localhost:8443/api/v1)
 components:
+  securitySchemes:
+    InternalToken:
+      type: apiKey
+      in: header
+      name: X-Internal-Token
+      description: Токен межсервисной авторизации.
   schemas:
     Worker:
       type: object
@@ -629,6 +635,8 @@ paths:
                 $ref: '#/components/schemas/Error'
   /internal/workers/{workerId}/salary:
     put:
+      security:
+        - InternalToken: []
       tags:
         - Internal salary operations
       description: Условно заменить только зарплату работника. В транзакции проверяется совпадение текущего значения с 
@@ -662,6 +670,12 @@ paths:
             minimum: 1
             maximum: 2147483647
       responses:
+        '403':
+          description: Отсутствует или недействителен межсервисный токен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '200':
           description: Зарплата обновлена
           content:
@@ -703,11 +717,19 @@ paths:
           format: int64
           minimum: 1
     get:
+      security:
+        - InternalToken: []
       tags:
         - Internal salary operations
       description: Получить снимок текущего состава организации и зарплат для последующего условного обновления. 
         Блокировки не удерживаются между запросами.
       responses:
+        '403':
+          description: Отсутствует или недействителен межсервисный токен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '200':
           description: Зарплаты организации
           content:
@@ -733,6 +755,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
     put:
+      security:
+        - InternalToken: []
       tags:
         - Internal salary operations
       description: Атомарно обновить зарплаты всей организации. Состав организации должен точно совпадать с переданными 
@@ -754,6 +778,12 @@ paths:
                 expectedSalary: 250000
                 newSalary: 500000
       responses:
+        '403':
+          description: Отсутствует или недействителен межсервисный токен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '200':
           description: Количество обновлённых работников (0 для пустой организации)
           content:

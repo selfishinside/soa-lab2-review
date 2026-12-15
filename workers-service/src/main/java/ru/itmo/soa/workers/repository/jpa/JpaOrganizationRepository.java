@@ -34,12 +34,19 @@ public class JpaOrganizationRepository implements OrganizationRepository {
     public OrganizationEntity getOrCreate(long id) {
         OrganizationEntity organization = findForUpdate(id);
 
-        if (organization == null) {
-            organization = new OrganizationEntity(id);
-            entityManager.persist(organization);
+        if (organization != null) {
+            return organization;
         }
 
-        return organization;
+        entityManager.createNativeQuery("""
+            INSERT INTO organizations (id)
+            VALUES (?1)
+            ON CONFLICT (id) DO NOTHING
+            """)
+                .setParameter(1, id)
+                .executeUpdate();
+
+        return findForUpdate(id);
     }
 
     @Override

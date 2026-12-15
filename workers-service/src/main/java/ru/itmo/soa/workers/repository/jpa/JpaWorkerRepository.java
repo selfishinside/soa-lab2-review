@@ -5,7 +5,6 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 import java.util.List;
-import ru.itmo.soa.workers.model.OrganizationEntity;
 import ru.itmo.soa.workers.model.WorkerEntity;
 import ru.itmo.soa.workers.model.WorkerMembershipEntity;
 import ru.itmo.soa.workers.repository.WorkerRepository;
@@ -60,20 +59,6 @@ public class JpaWorkerRepository implements WorkerRepository {
         entityManager.remove(managedWorker);
     }
 
-    @Override
-    public void includeInOrganizationOne(long workerId) {
-        OrganizationEntity organization = entityManager.find(
-                OrganizationEntity.class,
-                1L,
-                LockModeType.PESSIMISTIC_WRITE
-        );
-
-        if (organization == null) {
-            entityManager.persist(new OrganizationEntity(1L));
-        }
-
-        entityManager.merge(new WorkerMembershipEntity(workerId, 1L));
-    }
 
     @Override
     public void deleteMembership(long workerId) {

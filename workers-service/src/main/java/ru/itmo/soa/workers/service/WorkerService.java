@@ -11,6 +11,7 @@ import ru.itmo.soa.workers.dto.WorkerResponseDto;
 import ru.itmo.soa.workers.exception.ApiException;
 import ru.itmo.soa.workers.mapper.WorkerMapper;
 import ru.itmo.soa.workers.model.WorkerEntity;
+import ru.itmo.soa.workers.repository.OrganizationRepository;
 import ru.itmo.soa.workers.repository.WorkerRepository;
 
 @ApplicationScoped
@@ -22,14 +23,21 @@ public class WorkerService {
     @Inject
     private Validator validator;
 
+    @Inject
+    private OrganizationRepository organizationRepository;
+
     @Transactional(Transactional.TxType.REQUIRED)
     public WorkerResponseDto create(WorkerRequestDto request) {
         validateRequest(request);
+
         WorkerEntity worker = WorkerMapper.toEntity(request);
         worker.setCreationDate(currentDate());
 
+        organizationRepository.getOrCreate(1L);
+
         repository.save(worker);
-        repository.includeInOrganizationOne(worker.getId());
+
+        organizationRepository.assign(worker.getId(), 1L);
 
         return WorkerMapper.toDto(worker);
     }
