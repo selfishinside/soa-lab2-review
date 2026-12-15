@@ -54,3 +54,80 @@ jobs:
             hr-service/target/hr.war
           if-no-files-found: error
           retention-days: 7
+
+      - name: Package deployment release
+        run: |
+          printf '%s\n' "$GITHUB_SHA" > REVISION
+
+          tar -czf "$RUNNER_TEMP/soa-release.tar.gz" \
+            REVISION \
+            frontend \
+            docs \
+            scripts \
+            workers-service/target/workers.war \
+            workers-service/target/workers/WEB-INF/lib/postgresql-42.7.5.jar \
+            hr-service/target/hr.war
+
+      - name: Upload deployment release
+        uses: actions/upload-artifact@v6
+        with:
+          name: soa-release
+          path: ${{ runner.temp }}/soa-release.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    name: Deploy to VPS
+    needs: build
+
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    concurrency:
+      group: soa-lab2-production
+      cancel-in-progress: false
+
+    steps:
+      - name: Download release
+        uses: actions/download-artifact@v8
+        with:
+          name: soa-release
+          path: release
+
+      - name: Deploy over SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+
+          : "${VPS_HOST:?Missing VPS_HOST}"
+          : "${VPS_USER:?Missing VPS_USER}"
+          : "${VPS_SSH_KEY:?Missing VPS_SSH_KEY}"
+          : "${VPS_KNOWN_HOSTS:?Missing VPS_KNOWN_HOSTS}"
+
+          umask 077
+          mkdir -p ~/.ssh
+
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+          chmod 600 ~/.ssh/deploy_key
+
+          ssh -T \
+            -i ~/.ssh/deploy_key \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            -o ServerAliveInterval=30 \
+            "$VPS_USER@$VPS_HOST" \
+            < release/soa-release.tar.gz
+
+      - name: Cleanup SSH credentials
+        if: always()
+        run: rm -f ~/.ssh/deploy_key ~/.ssh/known_hosts
