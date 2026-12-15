@@ -1,8 +1,8 @@
-name: Lab2 CI
+name: Lab3 CI/CD
 
 on:
   push:
-    branches: [main]
+    branches: [lab3, main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -12,15 +12,24 @@ permissions:
 
 jobs:
   build:
-    name: Build and verify
+    name: Build and verify Docker images
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
           persist-credentials: false
+
+      - name: Setup Java 11
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '11'
+
+      - name: Save Java 11 path
+        run: echo "JAVA11_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
 
       - name: Setup Java 21
         uses: actions/setup-java@v5
@@ -29,105 +38,96 @@ jobs:
           java-version: '21'
           cache: maven
 
-      - name: Build project
-        run: mvn -B clean verify
+      - name: Save Java 21 path
+        run: echo "JAVA21_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
 
-      - name: Verify build artifacts
+      - name: Check script syntax
         run: |
-          test -s workers-service/target/workers.war
-          test -s hr-service/target/hr.war
-
-      - name: Check JavaScript syntax
-        run: |
-          node --check frontend/app.js
-          node --check frontend/core.js
-          node --check scripts/setup.mjs
-          node --check scripts/local.mjs
+          bash -n scripts/build-images.sh
+          bash -n scripts/prepare-docker.sh
+          sh -n infra/docker/workers-entrypoint.sh
           node --check scripts/frontend-server.mjs
 
-      - name: Upload WAR artifacts
-        uses: actions/upload-artifact@v6
-        with:
-          name: soa-lab2
-          path: |
-            workers-service/target/workers.war
-            hr-service/target/hr.war
-          if-no-files-found: error
-          retention-days: 7
+      - name: Build Docker images
+        run: bash scripts/build-images.sh
 
-      - name: Package deployment release
+      - name: Prepare test environment
         run: |
-          printf '%s\n' "$GITHUB_SHA" > REVISION
+          bash scripts/prepare-docker.sh
 
-          tar -czf "$RUNNER_TEMP/soa-release.tar.gz" \
-            REVISION \
-            frontend \
-            docs \
-            scripts \
-            workers-service/target/workers.war \
-            workers-service/target/workers/WEB-INF/lib/postgresql-42.7.5.jar \
-            hr-service/target/hr.war
+          sudo chgrp 10001 .runtime/lab3-tls/server.p12
+          chmod 640 .runtime/lab3-tls/server.p12
+
+          sudo chgrp 1000 .runtime/lab3-tls/server.key
+          chmod 640 .runtime/lab3-tls/server.key
+
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+
+      - name: Start integration environment
+        run: |
+          docker compose up -d --no-build \
+            --wait --wait-timeout 300
+
+      - name: Verify Workers API
+        run: |
+          curl -fsS \
+            --retry 5 --retry-delay 3 \
+            --cacert .runtime/lab3-tls/server.crt \
+            https://localhost:8443/api/v1/workers \
+            | python3 -c 'import json,sys; assert json.load(sys.stdin)["totalElements"] == 0'
+
+      - name: Verify HR API
+        run: |
+          STATUS=$(curl -sS \
+            --cacert .runtime/lab3-tls/server.crt \
+            -X POST \
+            -o /tmp/hr-response.json \
+            -w '%{http_code}' \
+            https://localhost:8443/hr/index/2147483647/1.1)
+
+          test "$STATUS" = "404"
+
+          python3 -c 'import json; assert json.load(open("/tmp/hr-response.json"))["message"] == "Worker not found"'
+
+      - name: Package Docker images
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+
+          docker save \
+            soa-lab3/config-server:local \
+            soa-lab3/discovery-server:local \
+            soa-lab3/workers-service:local \
+            soa-lab3/api-gateway:local \
+            soa-lab3/hr-service:local \
+            soa-lab3/frontend:local \
+            | gzip -1 > "$RUNNER_TEMP/release/images.tar.gz"
+
+      - name: Package configuration
+        run: |
+          git archive "$GITHUB_SHA" \
+            compose.yaml \
+            config-repo \
+            infra/haproxy/haproxy-docker.cfg \
+            scripts/prepare-docker.sh \
+            | gzip > "$RUNNER_TEMP/release/config.tar.gz"
+
+          printf '%s\n' "$GITHUB_SHA" \
+            > "$RUNNER_TEMP/release/REVISION"
 
       - name: Upload deployment release
         uses: actions/upload-artifact@v6
         with:
-          name: soa-release
-          path: ${{ runner.temp }}/soa-release.tar.gz
+          name: soa-lab3-release
+          path: ${{ runner.temp }}/release/
+          compression-level: 0
           if-no-files-found: error
           retention-days: 7
 
-  deploy:
-    name: Deploy to VPS
-    needs: build
-
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-
-    concurrency:
-      group: soa-lab2-production
-      cancel-in-progress: false
-
-    steps:
-      - name: Download release
-        uses: actions/download-artifact@v8
-        with:
-          name: soa-release
-          path: release
-
-      - name: Deploy over SSH
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
-        run: |
-          set -euo pipefail
-
-          : "${VPS_HOST:?Missing VPS_HOST}"
-          : "${VPS_USER:?Missing VPS_USER}"
-          : "${VPS_SSH_KEY:?Missing VPS_SSH_KEY}"
-          : "${VPS_KNOWN_HOSTS:?Missing VPS_KNOWN_HOSTS}"
-
-          umask 077
-          mkdir -p ~/.ssh
-
-          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
-          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
-
-          chmod 600 ~/.ssh/deploy_key
-
-          ssh -T \
-            -i ~/.ssh/deploy_key \
-            -o IdentitiesOnly=yes \
-            -o StrictHostKeyChecking=yes \
-            -o BatchMode=yes \
-            -o ConnectTimeout=15 \
-            -o ServerAliveInterval=30 \
-            "$VPS_USER@$VPS_HOST" \
-            < release/soa-release.tar.gz
-
-      - name: Cleanup SSH credentials
+      - name: Show container status
         if: always()
-        run: rm -f ~/.ssh/deploy_key ~/.ssh/known_hosts
+        run: docker compose ps -a
+
+      - name: Stop integration environment
+        if: always()
+        run: docker compose down
