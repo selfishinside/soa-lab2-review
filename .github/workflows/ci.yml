@@ -1,0 +1,56 @@
+name: Lab2 CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build project
+        run: mvn -B clean verify
+
+      - name: Verify build artifacts
+        run: |
+          test -s workers-service/target/workers.war
+          test -s hr-service/target/hr.war
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check frontend/app.js
+          node --check frontend/core.js
+          node --check scripts/setup.mjs
+          node --check scripts/local.mjs
+          node --check scripts/frontend-server.mjs
+
+      - name: Upload WAR artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: soa-lab2
+          path: |
+            workers-service/target/workers.war
+            hr-service/target/hr.war
+          if-no-files-found: error
+          retention-days: 7
