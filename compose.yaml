@@ -32,7 +32,7 @@ x-workers: &workers
 x-hr: &hr
   image: soa-lab3/hr-service:local
   restart: unless-stopped
-  environment:
+  environment: &hr-env
     CONFIG_SERVER_URL: http://config-server:8888
     BIND_ADDRESS: 0.0.0.0
     HR_PORT: "8544"
@@ -56,7 +56,7 @@ x-hr: &hr
   healthcheck:
     test:
       - CMD-SHELL
-      - 'test "$$(curl -sS --cacert /tls/server.crt -o /dev/null -w "%{http_code}" https://localhost:8544/hr/index/1/1)" = 405'
+      - 'test "$$(curl -sS --cacert /tls/server.crt -o /dev/null -w "%{http_code}" "https://localhost:$${HR_PORT}/hr/index/1/1")" = 405'
     interval: 10s
     timeout: 5s
     retries: 15
@@ -143,6 +143,7 @@ services:
     environment:
       CONFIG_SERVER_URL: http://config-server:8888
       EUREKA_URL: http://discovery-server:8761/eureka/
+      HR_HAPROXY_URL: https://haproxy:8543
       BIND_ADDRESS: 0.0.0.0
       TLS_KEYSTORE: file:/tls/server.p12
       JAVA_TOOL_OPTIONS: >-
@@ -172,6 +173,9 @@ services:
 
   hr-2:
     <<: *hr
+    environment:
+      <<: *hr-env
+      HR_PORT: "8545"
 
   haproxy:
     image: haproxy:3.0-alpine
@@ -189,7 +193,6 @@ services:
     restart: unless-stopped
     environment:
       GATEWAY_HOST: api-gateway
-      HAPROXY_HOST: haproxy
       BIND_ADDRESS: 0.0.0.0
       TLS_DIR: /tls
     volumes:

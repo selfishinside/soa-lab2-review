@@ -9,7 +9,6 @@ const tlsDir = process.env.TLS_DIR || path.join(root, '.runtime/tls');
 const certificate = readFileSync(path.join(tlsDir, 'server.crt'));
 
 const gatewayHost = process.env.GATEWAY_HOST || 'localhost';
-const haproxyHost = process.env.HAPROXY_HOST || 'localhost';
 const bindAddress = process.env.BIND_ADDRESS || '127.0.0.1';
 
 const types = {
@@ -30,8 +29,8 @@ https.createServer({
       .test(url.pathname);
 
   if (isWorkers || url.pathname.startsWith('/hr/')) {
-    const hostname = isWorkers ? gatewayHost : haproxyHost;
-    const port = isWorkers ? 8444 : 8543;
+    const hostname = gatewayHost;
+    const port = 8444;
 
     const headers = {
       ...req.headers,
