@@ -8,9 +8,10 @@ const certificate = readFileSync(path.join(root, '.runtime/tls/server.crt'));
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.yml': 'application/yaml' };
 https.createServer({ key: readFileSync(path.join(root, '.runtime/tls/server.key')), cert: certificate }, (req, res) => {
   const url = new URL(req.url, 'https://localhost:8443');
-  const isWorkers = url.pathname.startsWith('/api/v1/');
+  const isWorkers = /^\/api\/v1\/(workers|organizations)(\/|$)/
+      .test(url.pathname);
   if (isWorkers || url.pathname.startsWith('/hr/')) {
-    const upstream = https.request({ hostname: 'localhost', port: isWorkers ? 8181 : 8543, path: req.url, method: req.method, ca: certificate, headers: { ...req.headers, host: `localhost:${isWorkers ? 8181 : 8543}` }, timeout: 15000 }, response => {
+    const upstream = https.request({ hostname: 'localhost', port: isWorkers ? 8444 : 8543, path: req.url, method: req.method, ca: certificate, headers: { ...req.headers, host: `localhost:${isWorkers ? 8444 : 8543}` }, timeout: 15000 }, response => {
       res.writeHead(response.statusCode, response.headers);
       response.pipe(res);
     });

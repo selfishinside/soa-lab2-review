@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
-import ru.itmo.soa.hr.client.WorkersClient;
+import org.springframework.beans.factory.annotation.Value;
 
 @Configuration
 public class WorkersClientConfiguration {
@@ -47,12 +47,10 @@ public class WorkersClientConfiguration {
     }
 
     @Bean
-    public URI workersBaseUri() {
-        URI baseUri = URI.create(setting(
-                "workers.base.url",
-                "WORKERS_BASE_URL",
-                "https://localhost:8181/api/v1"
-        ));
+    public URI workersBaseUri(
+            @Value("${workers.base.url}") String url
+    ) {
+        URI baseUri = URI.create(url);
 
         if (!"https".equals(baseUri.getScheme())) {
             throw new IllegalArgumentException(
@@ -89,17 +87,5 @@ public class WorkersClientConfiguration {
         SSLContext sslContext = SSLContext.getInstance("TLS");
         sslContext.init(null, trustManagerFactory.getTrustManagers(), null);
         httpClient.sslContext(sslContext);
-    }
-
-    private static String setting(
-            String property,
-            String environment,
-            String fallback
-    ) {
-        String value = System.getProperty(property);
-        if (value == null || value.isBlank()) {
-            value = System.getenv(environment);
-        }
-        return value == null || value.isBlank() ? fallback : value;
     }
 }

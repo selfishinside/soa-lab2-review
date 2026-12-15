@@ -5,7 +5,13 @@
   <artifactId>soa-lab2</artifactId>
   <version>1.0.0</version>
   <packaging>pom</packaging>
-  <modules><module>workers-service</module><module>hr-service</module></modules>
+  <modules>
+    <module>workers-service</module>
+    <module>hr-service</module>
+    <module>config-server</module>
+    <module>discovery-server</module>
+    <module>api-gateway</module>
+  </modules>
   <properties>
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
