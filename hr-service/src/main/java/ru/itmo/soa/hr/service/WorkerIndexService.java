@@ -9,14 +9,18 @@ import ru.itmo.soa.hr.exception.ApiException;
 @Service
 public final class WorkerIndexService {
 
+    private static final int MAX_ATTEMPTS = 5;
+
     private final WorkersClient workersClient;
 
     public WorkerIndexService(WorkersClient workersClient) {
         this.workersClient = workersClient;
     }
 
-    public WorkerDto index(int workerId, BigDecimal coefficient) {
-
+    public WorkerDto index(
+            int workerId,
+            BigDecimal coefficient
+    ) {
         if (workerId <= 0) {
             throw new ApiException(400, "Invalid worker ID");
         }
@@ -28,6 +32,39 @@ public final class WorkerIndexService {
             throw new ApiException(400, "Invalid coefficient");
         }
 
-        return workersClient.indexWorker(workerId, coefficient);
+        for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+
+            WorkerDto worker = workersClient.getWorker(workerId);
+
+            if (worker.salary() == null
+                    || worker.salary() <= 0) {
+                throw new ApiException(
+                        503,
+                        "Workers service returned an invalid salary"
+                );
+            }
+
+            long oldSalary = worker.salary();
+
+            long newSalary = SalaryIndexation.calculate(
+                    oldSalary,
+                    coefficient
+            );
+
+            var updatedWorker = workersClient.updateSalary(
+                    workerId,
+                    oldSalary,
+                    newSalary
+            );
+
+            if (updatedWorker.isPresent()) {
+                return updatedWorker.get();
+            }
+        }
+
+        throw new ApiException(
+                409,
+                "Salary was modified concurrently. Try again."
+        );
     }
 }

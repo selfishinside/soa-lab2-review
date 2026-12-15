@@ -8,14 +8,11 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import jakarta.persistence.Temporal;
-import jakarta.persistence.TemporalType;
 import jakarta.persistence.Column;
-import jakarta.validation.constraints.Max;
+import java.time.LocalDate;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import java.util.Date;
 
 @Entity
 @Table(name = "workers")
@@ -34,9 +31,8 @@ public class WorkerEntity {
     private CoordinatesEmbeddable coordinates;
 
     @NotNull
-    @Temporal(TemporalType.DATE)
     @Column(nullable = false)
-    private Date creationDate;
+    private LocalDate creationDate;
 
     @NotNull
     @Min(1)
@@ -55,7 +51,7 @@ public class WorkerEntity {
     public WorkerEntity() {
     }
 
-    public WorkerEntity(Long id, String name, CoordinatesEmbeddable coordinates, Date creationDate,
+    public WorkerEntity(Long id, String name, CoordinatesEmbeddable coordinates, LocalDate creationDate,
                         Long salary, Position position, Status status, PersonEmbeddable person) {
         this.id = id;
         this.name = name;
@@ -91,11 +87,11 @@ public class WorkerEntity {
         this.coordinates = coordinates;
     }
 
-    public Date getCreationDate() {
+    public LocalDate getCreationDate() {
         return creationDate;
     }
 
-    public void setCreationDate(Date creationDate) {
+    public void setCreationDate(LocalDate creationDate) {
         this.creationDate = creationDate;
     }
 

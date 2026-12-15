@@ -62,10 +62,16 @@ public class JpaWorkerRepository implements WorkerRepository {
 
     @Override
     public void includeInOrganizationOne(long workerId) {
-        OrganizationEntity organization = entityManager.find(OrganizationEntity.class, 1L);
+        OrganizationEntity organization = entityManager.find(
+                OrganizationEntity.class,
+                1L,
+                LockModeType.PESSIMISTIC_WRITE
+        );
+
         if (organization == null) {
             entityManager.persist(new OrganizationEntity(1L));
         }
+
         entityManager.merge(new WorkerMembershipEntity(workerId, 1L));
     }
 

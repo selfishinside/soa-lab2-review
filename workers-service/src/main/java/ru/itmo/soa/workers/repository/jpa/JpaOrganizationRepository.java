@@ -22,12 +22,23 @@ public class JpaOrganizationRepository implements OrganizationRepository {
     }
 
     @Override
+    public OrganizationEntity findForUpdate(long id) {
+        return entityManager.find(
+                OrganizationEntity.class,
+                id,
+                LockModeType.PESSIMISTIC_WRITE
+        );
+    }
+
+    @Override
     public OrganizationEntity getOrCreate(long id) {
-        OrganizationEntity organization = find(id);
+        OrganizationEntity organization = findForUpdate(id);
+
         if (organization == null) {
             organization = new OrganizationEntity(id);
             entityManager.persist(organization);
         }
+
         return organization;
     }
 

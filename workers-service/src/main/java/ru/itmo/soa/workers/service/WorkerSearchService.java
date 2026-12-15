@@ -8,6 +8,7 @@ import ru.itmo.soa.workers.dto.WorkerResponseDto;
 import ru.itmo.soa.workers.dto.WorkerSearchRequestDto;
 import ru.itmo.soa.workers.repository.WorkerRepository;
 import ru.itmo.soa.workers.service.search.WorkerSearchEngine;
+import ru.itmo.soa.workers.mapper.WorkerMapper;
 
 @ApplicationScoped
 @Transactional(Transactional.TxType.SUPPORTS)
@@ -26,7 +27,7 @@ public class WorkerSearchService {
                 criteria,
                 () -> repository.findAll()
                         .stream()
-                        .map(WorkerService::toDto)
+                        .map(WorkerMapper::toDto)
                         .toList()
         );
     }

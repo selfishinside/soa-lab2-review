@@ -8,6 +8,7 @@ import java.math.RoundingMode;
 import java.util.List;
 import ru.itmo.soa.workers.exception.ApiException;
 import ru.itmo.soa.workers.dto.WorkerResponseDto;
+import ru.itmo.soa.workers.mapper.WorkerMapper;
 import ru.itmo.soa.workers.model.WorkerEntity;
 import ru.itmo.soa.workers.repository.WorkerRepository;
 
@@ -47,7 +48,7 @@ public class WorkerStatisticsService {
                 })
                 .orElseThrow(() -> new ApiException(404, "No worker with a position"));
 
-        return WorkerService.toDto(worker);
+        return WorkerMapper.toDto(worker);
     }
 
     public long countWithSalaryBelow(long salary) {

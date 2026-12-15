@@ -1,0 +1,799 @@
+openapi: '3.0.3'
+info:
+  title: Worker Service API
+  version: '1.0'
+  description: Управление работниками и организациями. Внутренние операции условного обновления зарплат используются HR 
+    Service. Расчёт коэффициента индексации выполняется в HR.
+servers:
+  - url: /api/v1
+    description: HTTPS через общий адрес приложения (локально https://localhost:8443/api/v1)
+components:
+  schemas:
+    Worker:
+      type: object
+      required:
+        - id
+        - name
+        - coordinates
+        - creationDate
+        - salary
+      properties:
+        id:
+          type: integer
+          format: int32
+          minimum: 1
+          readOnly: true
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        coordinates:
+          $ref: '#/components/schemas/Coordinates'
+        creationDate:
+          type: string
+          format: date
+          readOnly: true
+        salary:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+        position:
+          allOf:
+            - $ref: '#/components/schemas/Position'
+          nullable: true
+        status:
+          allOf:
+            - $ref: '#/components/schemas/Status'
+          nullable: true
+        person:
+          allOf:
+            - $ref: '#/components/schemas/Person'
+          nullable: true
+
+    Coordinates:
+      type: object
+      required:
+        - x
+        - y
+      properties:
+        x:
+          type: integer
+          format: int32
+          maximum: 225
+        y:
+          type: number
+          format: double
+
+    Person:
+      type: object
+      required:
+        - passportID
+      properties:
+        passportID:
+          type: string
+          maxLength: 255
+        eyeColor:
+          allOf:
+            - $ref: '#/components/schemas/Color'
+          nullable: true
+        nationality:
+          allOf:
+            - $ref: '#/components/schemas/Country'
+          nullable: true
+
+    Position:
+      type: string
+      description: 'Порядок: MANAGER < HEAD_OF_DIVISION < DEVELOPER < LEAD_DEVELOPER'
+      enum: [MANAGER, HEAD_OF_DIVISION, DEVELOPER, LEAD_DEVELOPER]
+
+    Status:
+      type: string
+      enum: [FIRED, RECOMMENDED_FOR_PROMOTION, REGULAR, PROBATION]
+
+    Color:
+      type: string
+      enum: [RED, BLACK, YELLOW, ORANGE, WHITE]
+
+    Country:
+      type: string
+      enum: [FRANCE, THAILAND, NORTH_KOREA]
+
+    WorkerPageResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/Worker'
+        page:
+          type: integer
+          minimum: 1
+        size:
+          type: integer
+          minimum: 1
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+
+          format: int64
+    WorkerSearchRequest:
+      type: object
+      description: 'Все поля необязательные; явные null не допускаются. Разные фильтры объединяются через И, несколько значений
+        одного поля через ИЛИ. Границы диапазонов включительные.'
+      properties:
+        id:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+        name:
+          type: string
+          description: 'Имя содержит указанную подстроку'
+          maxLength: 255
+        salaryMin:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+        salaryMax:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+        creationDateFrom:
+          type: string
+          format: date
+        creationDateTo:
+          type: string
+          format: date
+        coordinatesXMin:
+          type: integer
+          format: int32
+          maximum: 225
+        coordinatesXMax:
+          type: integer
+          format: int32
+          maximum: 225
+        coordinatesYMin:
+          type: number
+          format: double
+        coordinatesYMax:
+          type: number
+          format: double
+        position:
+          type: array
+          items:
+            $ref: '#/components/schemas/Position'
+        status:
+          type: array
+          items:
+            $ref: '#/components/schemas/Status'
+        personPassportID:
+          type: string
+          maxLength: 255
+        personEyeColor:
+          type: array
+          items:
+            $ref: '#/components/schemas/Color'
+        personNationality:
+          type: array
+          items:
+            $ref: '#/components/schemas/Country'
+        sort:
+          type: array
+          description: 'Поля сортировки в порядке приоритета, префикс - означает убывание. Повтор одного поля запрещён. Null
+            сортируется последним. При равенстве — по id.'
+          items:
+            type: string
+            enum: [id, -id, name, -name, coordinates.x, -coordinates.x, coordinates.y, -coordinates.y, creationDate, 
+                  -creationDate, salary, -salary, position, -position, status, -status, person.passportID, 
+                  -person.passportID, person.eyeColor, -person.eyeColor, person.nationality, -person.nationality]
+        page:
+          type: integer
+          minimum: 1
+          default: 1
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+
+      additionalProperties: false
+    Error:
+      type: object
+      properties:
+        status:
+          type: integer
+        message:
+          type: string
+
+      required:
+        - status
+        - message
+    Organization:
+      type: object
+      required:
+        - id
+        - workerIds
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        workerIds:
+          type: array
+          items:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 2147483647
+    SalaryChange:
+      type: object
+      required:
+        - workerId
+        - expectedSalary
+        - newSalary
+      properties:
+        workerId:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+        expectedSalary:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+          description: Зарплата, полученная при чтении
+        newSalary:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+    OrganizationSalaries:
+      type: object
+      description: Отображение ID работника (строковый ключ JSON) в его текущую зарплату. Пустая организация 
+        представлена объектом {}.
+      additionalProperties:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 2147483647
+      example:
+        '2': 100000
+        '8': 250000
+paths:
+  /workers:
+    get:
+      description: 'Получить работников с фильтрацией, сортировкой и постраничным выводом.'
+      parameters:
+        - name: search
+          in: query
+          required: false
+          description: JSON-объект критериев WorkerSearchRequest, передаваемый как URL-кодированная строка. Явные 
+            параметры page и size имеют приоритет над одноимёнными полями объекта. Неизвестные и повторяющиеся 
+            query-параметры отклоняются.
+          schema:
+            type: string
+          example: '{"salaryMin":100000,"sort":["-salary"]}'
+        - name: page
+          in: query
+          description: 'Номер страницы'
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: size
+          in: query
+          description: 'Размер страницы'
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Работники получены
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkerPageResponse'
+        '400':
+          description: Некорректные параметры поиска или пагинации
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+      tags:
+        - Workers
+    post:
+      description: 'Добавить нового работника'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Worker'
+      responses:
+        '201':
+          description: Работник успешно добавлен
+          headers:
+            Location:
+              description: URL созданного работника
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Worker'
+        '400':
+          description: Тело запроса не является корректным json
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Нарушены ограничения полей класса
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+      tags:
+        - Workers
+  /workers/search:
+    post:
+      description: 'Поиск, фильтрация, сортировка и постраничный вывод работников'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkerSearchRequest'
+      responses:
+        '200':
+          description: Результаты поиска получены
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkerPageResponse'
+        '400':
+          description: Переданы некорректные параметры поиска
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+      tags:
+        - Workers
+  /workers/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+    get:
+      description: 'Получить работника по id'
+      responses:
+        '200':
+          description: Работник найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Worker'
+        '400':
+          description: Некорректный id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Работник не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      tags:
+        - Workers
+    put:
+      description: 'Обновить работника по id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Worker'
+      responses:
+        '200':
+          description: Работник успешно обновлён
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Worker'
+        '400':
+          description: Некорректный id или тело запроса
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Работник не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Нарушены ограничения полей класса
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+      tags:
+        - Workers
+    delete:
+      description: 'Удалить работника по id'
+      responses:
+        '204':
+          description: Работник успешно удалён
+        '400':
+          description: Некорректный id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Работник не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      tags:
+        - Workers
+  /workers/salary/average:
+    get:
+      description: 'Рассчитать среднее значение salary для всех работников'
+      responses:
+        '200':
+          description: Среднее значение salary рассчитано
+          content:
+            application/json:
+              schema:
+                type: number
+                format: double
+        '204':
+          description: Коллекция работников пуста, среднее не определено
+
+      tags:
+        - Workers
+  /workers/position/max:
+    get:
+      description: 'Вернуть работника с максимальным значением position'
+      responses:
+        '200':
+          description: Работник найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Worker'
+        '404':
+          description: Нет работников с заполненным position
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      tags:
+        - Workers
+  /workers/salary/below/{salary}/number:
+    get:
+      description: 'Вернуть количество работников, у которых salary меньше заданного значения'
+      parameters:
+        - name: salary
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int32
+      responses:
+        '200':
+          description: Количество работников подсчитано
+          content:
+            application/json:
+              schema:
+                type: integer
+                format: int64
+        '400':
+          description: Некорректное значение salary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      tags:
+        - Workers
+  /organizations:
+    get:
+      tags:
+        - Organizations
+      description: Получить список организаций и ID входящих в них работников.
+      responses:
+        '200':
+          description: Список организаций
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Organization'
+  /organizations/{organizationId}/workers:
+    parameters:
+      - name: organizationId
+        in: path
+        required: true
+        description: Идентификатор организации
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+    get:
+      tags:
+        - Organizations
+      description: Получить работников организации с фильтрацией, сортировкой и пагинацией.
+      parameters:
+        - name: search
+          in: query
+          required: false
+          description: JSON-объект критериев WorkerSearchRequest, передаваемый как URL-кодированная строка. Явные 
+            параметры page и size имеют приоритет над одноимёнными полями объекта. Неизвестные и повторяющиеся 
+            query-параметры отклоняются.
+          schema:
+            type: string
+          example: '{"salaryMin":100000,"sort":["-salary"]}'
+        - name: page
+          in: query
+          description: 'Номер страницы'
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: size
+          in: query
+          description: 'Размер страницы'
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Работники организации
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkerPageResponse'
+        '400':
+          description: Некорректный ID организации или параметры поиска
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Организация не найдена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /organizations/{organizationId}/workers/{workerId}:
+    put:
+      tags:
+        - Organizations
+      description: Назначить работника указанной организации. При отсутствии организации она создаётся.
+      parameters:
+        - name: organizationId
+          in: path
+          required: true
+          description: Идентификатор организации
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: workerId
+          in: path
+          required: true
+          description: Идентификатор работника
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 2147483647
+      responses:
+        '204':
+          description: Работник назначен
+        '400':
+          description: Некорректные идентификаторы
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Работник не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /internal/workers/{workerId}/salary:
+    put:
+      tags:
+        - Internal salary operations
+      description: Условно заменить только зарплату работника. В транзакции проверяется совпадение текущего значения с 
+        expected. При несовпадении изменения не выполняются.
+      parameters:
+        - name: workerId
+          in: path
+          required: true
+          description: Идентификатор работника
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 2147483647
+        - name: expected
+          in: query
+          required: true
+          description: Ожидаемая текущая зарплата
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 2147483647
+        - name: value
+          in: query
+          required: true
+          description: Новая зарплата
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 2147483647
+      responses:
+        '200':
+          description: Зарплата обновлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Worker'
+        '400':
+          description: Некорректный ID или параметры запроса
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Работник не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Текущая зарплата изменилась
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Зарплата нарушает ограничения поля salary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /internal/organizations/{organizationId}/salaries:
+    parameters:
+      - name: organizationId
+        in: path
+        required: true
+        description: Идентификатор организации
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+    get:
+      tags:
+        - Internal salary operations
+      description: Получить снимок текущего состава организации и зарплат для последующего условного обновления. 
+        Блокировки не удерживаются между запросами.
+      responses:
+        '200':
+          description: Зарплаты организации
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationSalaries'
+        '400':
+          description: Некорректный ID организации
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Организация не найдена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Некорректное состояние состава организации
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      tags:
+        - Internal salary operations
+      description: Атомарно обновить зарплаты всей организации. Состав организации должен точно совпадать с переданными 
+        ID, а все текущие зарплаты — с expectedSalary. При конфликте или ошибке ни одна зарплата не обновляется. Для 
+        пустой организации передаётся [].
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/SalaryChange'
+            example:
+              - workerId: 2
+                expectedSalary: 100000
+                newSalary: 200000
+              - workerId: 8
+                expectedSalary: 250000
+                newSalary: 500000
+      responses:
+        '200':
+          description: Количество обновлённых работников (0 для пустой организации)
+          content:
+            application/json:
+              schema:
+                type: integer
+                format: int64
+                minimum: 0
+        '400':
+          description: Некорректный ID или JSON
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Организация не найдена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Изменились состав организации или зарплаты
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Недопустимые зарплаты, повтор ID или некорректный список изменений
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Некорректное состояние состава организации
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+tags:
+  - name: Workers
+  - name: Organizations
+  - name: Internal salary operations
+    description: Межсервисные операции получения и условного обновления заработных плат

@@ -25,7 +25,7 @@ https.createServer({ key: readFileSync(path.join(root, '.runtime/tls/server.key'
   }
   try {
     const docs = url.pathname.startsWith('/docs/');
-    const base = docs ? path.resolve(root, '../lab1') : path.join(root, 'frontend');
+    const base = docs ? path.join(root, 'docs') : path.join(root, 'frontend');
     const relative = decodeURIComponent(docs ? url.pathname.slice(6) : url.pathname.slice(1)) || 'index.html';
     const file = path.resolve(base, relative);
     if (!file.startsWith(base + path.sep) || !statSync(file).isFile()) throw new Error('Not found');

@@ -11,6 +11,7 @@ import ru.itmo.soa.workers.dto.WorkerSearchRequestDto;
 import ru.itmo.soa.workers.exception.ApiException;
 import ru.itmo.soa.workers.service.search.WorkerSearchEngine;
 import ru.itmo.soa.workers.repository.OrganizationRepository;
+import ru.itmo.soa.workers.mapper.WorkerMapper;
 
 @ApplicationScoped
 public class OrganizationService {
@@ -21,9 +22,8 @@ public class OrganizationService {
     @Inject
     private WorkerSearchEngine searchEngine;
 
-    @Transactional(Transactional.TxType.REQUIRED)
+    @Transactional(Transactional.TxType.SUPPORTS)
     public List<OrganizationResponseDto> list() {
-        repository.getOrCreate(1L);
         return repository.findAll().stream()
                 .map(organization -> new OrganizationResponseDto(
                         organization.getId(),
@@ -47,7 +47,7 @@ public class OrganizationService {
             return repository
                     .findWorkers(repository.workerIds(organizationId))
                     .stream()
-                    .map(WorkerService::toDto)
+                    .map(WorkerMapper::toDto)
                     .toList();
         });
     }
@@ -62,11 +62,12 @@ public class OrganizationService {
             throw new ApiException(400, "Invalid worker ID");
         }
 
+        repository.getOrCreate(organizationId);
+
         if (repository.findWorkerForUpdate(workerId) == null) {
             throw new ApiException(404, "Worker not found");
         }
 
-        repository.getOrCreate(organizationId);
         repository.assign(workerId, organizationId);
     }
 

@@ -8,6 +8,8 @@ public interface OrganizationRepository {
 
     OrganizationEntity find(long id);
 
+    OrganizationEntity findForUpdate(long id);
+
     OrganizationEntity getOrCreate(long id);
 
     List<OrganizationEntity> findAll();

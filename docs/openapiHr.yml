@@ -1,0 +1,253 @@
+openapi: '3.0.3'
+info:
+  title: HR Service API
+  version: '1.0'
+  description: 'Индивидуальная и массовая индексация зарплат. HR рассчитывает новые зарплаты и вызывает Workers Service для
+    их атомарного условного обновления.'
+servers:
+  - url: /hr
+    description: HTTPS через общий адрес приложения (локально https://localhost:8443/hr)
+components:
+  schemas:
+    Worker:
+      type: object
+      required:
+        - id
+        - name
+        - coordinates
+        - creationDate
+        - salary
+      properties:
+        id:
+          type: integer
+          format: int32
+          minimum: 1
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        coordinates:
+          $ref: '#/components/schemas/Coordinates'
+        creationDate:
+          type: string
+          format: date
+        salary:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+        position:
+          allOf:
+            - $ref: '#/components/schemas/Position'
+          nullable: true
+        status:
+          allOf:
+            - $ref: '#/components/schemas/Status'
+          nullable: true
+        person:
+          allOf:
+            - $ref: '#/components/schemas/Person'
+          nullable: true
+
+    Coordinates:
+      type: object
+      required:
+        - x
+        - y
+      properties:
+        x:
+          type: integer
+          format: int32
+          maximum: 225
+        y:
+          type: number
+          format: double
+
+    Person:
+      type: object
+      required:
+        - passportID
+      properties:
+        passportID:
+          type: string
+          maxLength: 255
+        eyeColor:
+          allOf:
+            - $ref: '#/components/schemas/Color'
+          nullable: true
+        nationality:
+          allOf:
+            - $ref: '#/components/schemas/Country'
+          nullable: true
+
+    Position:
+      type: string
+      enum: [MANAGER, HEAD_OF_DIVISION, DEVELOPER, LEAD_DEVELOPER]
+
+    Status:
+      type: string
+      enum: [FIRED, RECOMMENDED_FOR_PROMOTION, REGULAR, PROBATION]
+
+    Color:
+      type: string
+      enum: [RED, BLACK, YELLOW, ORANGE, WHITE]
+
+    Country:
+      type: string
+      enum: [FRANCE, THAILAND, NORTH_KOREA]
+
+    IndexationResult:
+      type: object
+      properties:
+        orgId:
+          type: integer
+          format: int64
+          minimum: 1
+        coeff:
+          type: number
+          format: double
+        updatedCount:
+          type: integer
+          description: 'Количество работников, которым обновлена зарплата'
+
+          format: int64
+          minimum: 0
+      required:
+        - orgId
+        - coeff
+        - updatedCount
+    Error:
+      type: object
+      properties:
+        status:
+          type: integer
+        message:
+          type: string
+
+      required:
+        - status
+        - message
+paths:
+  /index/{worker-id}/{coeff}:
+    post:
+      description: 'Проиндексировать зарплату работника. HR рассчитывает новое значение, Workers условно обновляет только
+        зарплату. Округление до целого по HALF_UP. При конфликте актуальности данных HR повторяет чтение и расчёт, всего не
+        более пяти попыток.'
+      parameters:
+        - name: worker-id
+          in: path
+          required: true
+          description: 'Идентификатор работника'
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+        - name: coeff
+          in: path
+          required: true
+          description: 'Положительный коэффициент, конечный и ненулевой при преобразовании в double.'
+          schema:
+            type: number
+            format: double
+            minimum: 0
+            exclusiveMinimum: true
+      responses:
+        '200':
+          description: Зарплата проиндексирована
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Worker'
+        '400':
+          description: Некорректный worker-id или coeff
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Работник не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Не удалось завершить индексацию из-за конкурентных изменений за пять попыток
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Новая зарплата нарушает ограничения поля salary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Сервис работников недоступен или вернул некорректный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /index/all/{org-id}/{coeff}:
+    post:
+      description: 'Проиндексировать зарплаты всех работников организации. HR рассчитывает новые значения, Workers атомарно
+        проверяет и сохраняет всю группу. Если хотя бы одна новая зарплата недопустима, не обновляется никто. Округление до
+        целого по HALF_UP. При конфликте актуальности данных HR повторяет чтение и расчёт, всего не более пяти попыток.'
+      parameters:
+        - name: org-id
+          in: path
+          required: true
+          description: 'Идентификатор организации'
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: coeff
+          in: path
+          required: true
+          description: 'Положительный коэффициент, конечный и ненулевой при преобразовании в double.'
+          schema:
+            type: number
+            format: double
+            minimum: 0
+            exclusiveMinimum: true
+      responses:
+        '200':
+          description: Зарплаты проиндексированы
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndexationResult'
+        '204':
+          description: В организации нет работников, обновлять нечего
+        '400':
+          description: Некорректный org-id или coeff
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Организация не найдена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Не удалось завершить индексацию из-за конкурентных изменений за пять попыток
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Новая зарплата нарушает ограничения поля salary хотя бы у одного работника
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Сервис работников недоступен или вернул некорректный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
