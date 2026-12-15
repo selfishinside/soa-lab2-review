@@ -1,12 +1,18 @@
 package ru.itmo.soa.hr.exception;
 
+import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.HttpHeaders;
+import org.springframework.lang.NonNull;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.lang.Nullable;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -29,12 +35,13 @@ public final class GlobalExceptionHandler extends ResponseEntityExceptionHandler
     }
 
     @Override
+    @NonNull
     protected ResponseEntity<Object> handleExceptionInternal(
-            Exception exception,
-            Object body,
-            HttpHeaders headers,
-            HttpStatusCode status,
-            WebRequest request
+            @NonNull Exception exception,
+            @Nullable Object body,
+            @NonNull HttpHeaders headers,
+            @NonNull HttpStatusCode status,
+            @NonNull WebRequest request
     ) {
         HttpStatus knownStatus = HttpStatus.resolve(status.value());
         String message = knownStatus == null
@@ -50,6 +57,28 @@ public final class GlobalExceptionHandler extends ResponseEntityExceptionHandler
                 responseHeaders,
                 status
         );
+    }
+
+    @Override
+    @NonNull
+    protected ResponseEntity<Object> handleHandlerMethodValidationException(
+            @NonNull HandlerMethodValidationException exception,
+            @NonNull HttpHeaders headers,
+            @NonNull HttpStatusCode status,
+            @NonNull WebRequest request
+    ) {
+        String message = exception.getAllErrors()
+                .stream()
+                .map(MessageSourceResolvable::getDefaultMessage)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse("Validation failed");
+
+        return ResponseEntity
+                .status(status)
+                .headers(headers)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new ErrorBody(status.value(), message));
     }
 
     private static ResponseEntity<ErrorBody> response(int status, String message) {

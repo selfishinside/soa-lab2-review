@@ -6,6 +6,7 @@ import jakarta.transaction.Transactional;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Date;
+import jakarta.validation.Validator;
 import ru.itmo.soa.workers.dto.CoordinatesDto;
 import ru.itmo.soa.workers.dto.PersonDto;
 import ru.itmo.soa.workers.dto.WorkerRequestDto;
@@ -22,8 +23,12 @@ public class WorkerService {
     @Inject
     private WorkerRepository repository;
 
+    @Inject
+    private Validator validator;
+
     @Transactional(Transactional.TxType.REQUIRED)
     public WorkerResponseDto create(WorkerRequestDto request) {
+        validateRequest(request);
         WorkerEntity worker = toEntity(request);
         worker.setCreationDate(currentDate());
 
@@ -40,6 +45,7 @@ public class WorkerService {
 
     @Transactional(Transactional.TxType.REQUIRED)
     public WorkerResponseDto update(long id, WorkerRequestDto request) {
+        validateRequest(request);
         WorkerEntity existingWorker = findRequired(id, true);
         WorkerEntity updatedWorker = toEntity(request);
 
@@ -57,6 +63,9 @@ public class WorkerService {
     }
 
     private WorkerEntity findRequired(long id, boolean forUpdate) {
+        if (id <= 0 || id > Integer.MAX_VALUE) {
+            throw new ApiException(400, "Invalid worker ID");
+        }
         WorkerEntity worker = forUpdate
                 ? repository.findForUpdate(id)
                 : repository.find(id);
@@ -118,6 +127,31 @@ public class WorkerService {
                 worker.getStatus(),
                 person
         );
+    }
+
+    private void validateRequest(WorkerRequestDto request) {
+        if (request == null) {
+            throw new ApiException(422, "Missing worker");
+        }
+
+        var violations = validator.validate(request);
+
+        if (!violations.isEmpty()) {
+            var violation = violations.iterator().next();
+
+            throw new ApiException(
+                    422,
+                    violation.getPropertyPath() + ": "
+                            + violation.getMessage()
+            );
+        }
+
+        if (!Double.isFinite(request.coordinates().y())) {
+            throw new ApiException(
+                    422,
+                    "coordinates.y must be a finite double"
+            );
+        }
     }
 
     private static Date currentDate() {

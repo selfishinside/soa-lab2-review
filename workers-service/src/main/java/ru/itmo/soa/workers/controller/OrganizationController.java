@@ -11,10 +11,10 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
-import ru.itmo.soa.workers.controller.WorkerController.JsonSupport;
+import ru.itmo.soa.workers.controller.query.SearchQueryParameters;
 import ru.itmo.soa.workers.service.OrganizationService;
 import ru.itmo.soa.workers.dto.WorkerSearchRequestDto;
-import ru.itmo.soa.workers.validation.Validation;
+import ru.itmo.soa.workers.exception.ApiException;
 
 @Path("/organizations")
 @Produces(MediaType.APPLICATION_JSON)
@@ -24,9 +24,12 @@ public class OrganizationController {
     @Inject
     private OrganizationService service;
 
+    @Inject
+    private SearchQueryParameters queryParameters;
+
     @GET
     public Response list() {
-        return JsonSupport.response(200, service.list());
+        return Response.ok(service.list()).build();
     }
 
     @GET
@@ -35,16 +38,18 @@ public class OrganizationController {
             @PathParam("organizationId") String organizationId,
             @Context UriInfo uri
     ) {
-        long id = Validation.pathInteger(
-                organizationId,
-                1,
-                Long.MAX_VALUE,
-                400,
-                "organizationId"
-        );
-        WorkerSearchRequestDto filter = WorkerSearchController.query(uri.getQueryParameters());
+        long id;
 
-        return JsonSupport.response(200, service.workers(id, filter));
+        try {
+            id = Long.parseLong(organizationId);
+        } catch (NumberFormatException exception) {
+            throw new ApiException(400, "Invalid organization ID");
+        }
+
+        WorkerSearchRequestDto filter =
+                queryParameters.read(uri.getQueryParameters());
+
+        return Response.ok(service.workers(id, filter)).build();
     }
 
     @PUT
@@ -53,20 +58,15 @@ public class OrganizationController {
             @PathParam("organizationId") String organizationId,
             @PathParam("workerId") String workerId
     ) {
-        long parsedOrganizationId = Validation.pathInteger(
-                organizationId,
-                1,
-                Long.MAX_VALUE,
-                400,
-                "organizationId"
-        );
-        long parsedWorkerId = Validation.pathInteger(
-                workerId,
-                1,
-                Validation.POSTGRES_INTEGER_MAX,
-                400,
-                "workerId"
-        );
+        long parsedOrganizationId;
+        int parsedWorkerId;
+
+        try {
+            parsedOrganizationId = Long.parseLong(organizationId);
+            parsedWorkerId = Integer.parseInt(workerId);
+        } catch (NumberFormatException exception) {
+            throw new ApiException(400, "Invalid request parameters");
+        }
 
         service.assign(parsedOrganizationId, parsedWorkerId);
         return Response.noContent().build();

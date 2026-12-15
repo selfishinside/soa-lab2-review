@@ -8,10 +8,10 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import ru.itmo.soa.workers.controller.WorkerController.JsonSupport;
+import java.math.BigDecimal;
 import ru.itmo.soa.workers.dto.IndexResultDto;
+import ru.itmo.soa.workers.exception.ApiException;
 import ru.itmo.soa.workers.service.IndexService;
-import ru.itmo.soa.workers.validation.Validation;
 
 @Path("/internal/organizations")
 @Produces(MediaType.APPLICATION_JSON)
@@ -27,18 +27,21 @@ public class IndexController {
             @PathParam("organizationId") String organizationId,
             @PathParam("coefficient") String coefficient
     ) {
-        long id = Validation.pathInteger(
-                organizationId,
-                1,
-                Long.MAX_VALUE,
-                400,
-                "organizationId"
-        );
-        IndexResultDto result = service.index(id, coefficient);
+        long id;
+        BigDecimal value;
+
+        try {
+            id = Long.parseLong(organizationId);
+            value = new BigDecimal(coefficient);
+        } catch (NumberFormatException exception) {
+            throw new ApiException(400, "Invalid request parameters");
+        }
+
+        IndexResultDto result = service.index(id, value);
 
         if (result.updatedCount() == 0) {
             return Response.noContent().build();
         }
-        return JsonSupport.response(200, result);
-    }
+
+        return Response.ok(result).build();    }
 }

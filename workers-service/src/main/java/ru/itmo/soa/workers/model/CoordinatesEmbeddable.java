@@ -11,33 +11,33 @@ public class CoordinatesEmbeddable {
     @NotNull
     @Max(225)
     @Column(nullable = false)
-    private Long x;
+    private Integer x;
 
-    @Column(nullable = false)
     @NotNull
-    private Float y;
+    @Column(nullable = false)
+    private Double y;
 
     public CoordinatesEmbeddable() {
     }
 
-    public CoordinatesEmbeddable(Long x, Float y) {
+    public CoordinatesEmbeddable(Integer x, Double y) {
         this.x = x;
         this.y = y;
     }
 
-    public Long getX() {
+    public Integer getX() {
         return x;
     }
 
-    public void setX(Long x) {
+    public void setX(Integer x) {
         this.x = x;
     }
 
-    public Float getY() {
+    public Double getY() {
         return y;
     }
 
-    public void setY(Float y) {
+    public void setY(Double y) {
         this.y = y;
     }
 }

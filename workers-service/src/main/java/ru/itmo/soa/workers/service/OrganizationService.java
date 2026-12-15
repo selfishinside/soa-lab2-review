@@ -9,6 +9,7 @@ import ru.itmo.soa.workers.dto.PageResponseDto;
 import ru.itmo.soa.workers.dto.WorkerResponseDto;
 import ru.itmo.soa.workers.dto.WorkerSearchRequestDto;
 import ru.itmo.soa.workers.exception.ApiException;
+import ru.itmo.soa.workers.service.search.WorkerSearchEngine;
 import ru.itmo.soa.workers.repository.OrganizationRepository;
 
 @ApplicationScoped
@@ -16,6 +17,9 @@ public class OrganizationService {
 
     @Inject
     private OrganizationRepository repository;
+
+    @Inject
+    private WorkerSearchEngine searchEngine;
 
     @Transactional(Transactional.TxType.REQUIRED)
     public List<OrganizationResponseDto> list() {
@@ -33,17 +37,31 @@ public class OrganizationService {
             long organizationId,
             WorkerSearchRequestDto filter
     ) {
-        requireOrganization(organizationId);
-        List<WorkerResponseDto> workers = repository
-                .findWorkers(repository.workerIds(organizationId))
-                .stream()
-                .map(WorkerService::toDto)
-                .toList();
-        return WorkerSearchService.apply(filter, workers);
+        if (organizationId <= 0) {
+            throw new ApiException(400, "Invalid organization ID");
+        }
+
+        return searchEngine.search(filter, () -> {
+            requireOrganization(organizationId);
+
+            return repository
+                    .findWorkers(repository.workerIds(organizationId))
+                    .stream()
+                    .map(WorkerService::toDto)
+                    .toList();
+        });
     }
 
     @Transactional(Transactional.TxType.REQUIRED)
     public void assign(long organizationId, long workerId) {
+        if (organizationId <= 0) {
+            throw new ApiException(400, "Invalid organization ID");
+        }
+
+        if (workerId <= 0 || workerId > Integer.MAX_VALUE) {
+            throw new ApiException(400, "Invalid worker ID");
+        }
+
         if (repository.findWorkerForUpdate(workerId) == null) {
             throw new ApiException(404, "Worker not found");
         }
