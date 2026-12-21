@@ -1,4 +1,4 @@
-package ru.itmo.soa.hr.exception;
+package ru.itmo.soa.adapter.exception;
 
 import java.util.Objects;
 import java.util.logging.Level;
