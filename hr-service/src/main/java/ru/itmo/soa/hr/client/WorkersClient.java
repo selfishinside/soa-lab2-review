@@ -1,48 +1,58 @@
 package ru.itmo.soa.hr.client;
 
-import java.net.URI;
-import java.util.function.Supplier;
-import org.springframework.http.MediaType;
-import org.springframework.web.client.RestClient;
-import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestClientResponseException;
+import org.springframework.oxm.XmlMappingException;
+import org.springframework.stereotype.Component;
+import org.springframework.ws.client.WebServiceClientException;
+import org.springframework.ws.client.core.WebServiceTemplate;
+import org.springframework.ws.soap.client.core.SoapActionCallback;
+
+import ru.itmo.soa.contracts.common.SalaryChange;
+import ru.itmo.soa.contracts.mule.*;
+import ru.itmo.soa.hr.dto.SalaryChangeDto;
 import ru.itmo.soa.hr.dto.WorkerDto;
 import ru.itmo.soa.hr.exception.ApiException;
-import java.util.Optional;
+import ru.itmo.soa.hr.mapper.SoapWorkerMapper;
+
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.springframework.core.ParameterizedTypeReference;
-import ru.itmo.soa.hr.dto.SalaryChangeDto;
+import java.util.Optional;
 
 @Component
 public final class WorkersClient {
 
-    private final RestClient client;
-    private final String baseUrl;
+    private static final String NAMESPACE =
+            "urn:soa:workers:mule:v1:";
+
+    private final WebServiceTemplate template;
+    private final SoapWorkerMapper mapper;
 
     public WorkersClient(
-            @Qualifier("workersRestClient") RestClient client,
-            @Qualifier("workersBaseUri") URI baseUri
+            @Qualifier("workersWebServiceTemplate")
+            WebServiceTemplate template,
+            SoapWorkerMapper mapper
     ) {
-        this.client = client;
-        this.baseUrl = baseUri.toString().replaceAll("/+$", "");
+        this.template = template;
+        this.mapper = mapper;
     }
 
     public WorkerDto getWorker(long workerId) {
-        WorkerDto worker = call(() -> client
-                .get()
-                .uri(baseUrl + "/workers/" + workerId)
-                .accept(MediaType.APPLICATION_JSON)
-                .retrieve()
-                .body(WorkerDto.class));
 
-        if (worker == null) {
+        var request = new GetWorkerRequest();
+        request.setWorkerId(workerId);
+
+        var response = send(
+                request,
+                "getWorker",
+                GetWorkerResponse.class
+        );
+
+        if (response.getWorker() == null) {
             throw unavailable();
         }
 
-        return worker;
+        return mapper.fromSoap(response.getWorker());
     }
 
     public Optional<WorkerDto> updateSalary(
@@ -50,54 +60,57 @@ public final class WorkersClient {
             long expectedSalary,
             long newSalary
     ) {
-        return call(() -> {
-            try {
-                WorkerDto worker = client
-                        .put()
-                        .uri(
-                                baseUrl
-                                        + "/internal/workers/{id}/salary"
-                                        + "?expected={expected}&value={value}",
-                                workerId,
-                                expectedSalary,
-                                newSalary
-                        )
-                        .accept(MediaType.APPLICATION_JSON)
-                        .retrieve()
-                        .body(WorkerDto.class);
+        var request = new UpdateSalaryRequest();
 
-                if (worker == null) {
-                    throw unavailable();
-                }
+        request.setWorkerId(workerId);
+        request.setExpectedSalary(expectedSalary);
+        request.setNewSalary(newSalary);
 
-                return Optional.of(worker);
+        try {
+            var response = send(
+                    request,
+                    "updateSalary",
+                    UpdateSalaryResponse.class
+            );
 
-            } catch (RestClientResponseException exception) {
-                if (exception.getStatusCode().value() == 409) {
-                    return Optional.empty();
-                }
-
-                throw exception;
+            if (response.getWorker() == null) {
+                throw unavailable();
             }
-        });
-    }
 
+            return Optional.of(
+                    mapper.fromSoap(response.getWorker())
+            );
+
+        } catch (ApiException exception) {
+            if (exception.getStatus() == 409) {
+                return Optional.empty();
+            }
+
+            throw exception;
+        }
+    }
 
     public Map<Long, Long> getOrganizationSalaries(
             long organizationId
     ) {
-        Map<Long, Long> salaries = call(() -> client
-                .get()
-                .uri(
-                        baseUrl + "/internal/organizations/{id}/salaries",
-                        organizationId
-                )
-                .accept(MediaType.APPLICATION_JSON)
-                .retrieve()
-                .body(new ParameterizedTypeReference<Map<Long, Long>>() {}));
+        var request = new GetOrganizationSalariesRequest();
+        request.setOrganizationId(organizationId);
 
-        if (salaries == null) {
-            throw unavailable();
+        var response = send(
+                request,
+                "getOrganizationSalaries",
+                GetOrganizationSalariesResponse.class
+        );
+
+        Map<Long, Long> salaries = new LinkedHashMap<>();
+
+        for (var entry : response.getSalary()) {
+            if (salaries.putIfAbsent(
+                    entry.getWorkerId(),
+                    entry.getSalary()
+            ) != null) {
+                throw unavailable();
+            }
         }
 
         return salaries;
@@ -107,65 +120,73 @@ public final class WorkersClient {
             long organizationId,
             List<SalaryChangeDto> changes
     ) {
-        return call(() -> {
-            try {
-                Long updatedCount = client
-                        .put()
-                        .uri(
-                                baseUrl + "/internal/organizations/{id}/salaries",
-                                organizationId
-                        )
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .accept(MediaType.APPLICATION_JSON)
-                        .body(changes)
-                        .retrieve()
-                        .body(Long.class);
+        var request = new UpdateOrganizationSalariesRequest();
+        request.setOrganizationId(organizationId);
 
-                if (updatedCount == null
-                        || updatedCount.longValue() != changes.size()) {
-                    throw unavailable();
-                }
+        for (SalaryChangeDto dto : changes) {
 
-                return Optional.of(updatedCount);
+            var change = new SalaryChange();
 
-            } catch (RestClientResponseException exception) {
-                if (exception.getStatusCode().value() == 409) {
-                    return Optional.empty();
-                }
+            change.setWorkerId(dto.workerId());
+            change.setExpectedSalary(dto.expectedSalary());
+            change.setNewSalary(dto.newSalary());
 
-                throw exception;
-            }
-        });
-    }
+            request.getChange().add(change);
+        }
 
-    private static <T> T call(Supplier<T> request) {
         try {
-            return request.get();
-        } catch (RestClientResponseException exception) {
-            int status = exception.getStatusCode().value();
-            if (status == 404 || status == 422) {
-                throw new ApiException(status, errorMessage(exception, status));
+            var response = send(
+                    request,
+                    "updateOrganizationSalaries",
+                    UpdateOrganizationSalariesResponse.class
+            );
+
+            long updatedCount = response.getUpdatedCount();
+
+            if (updatedCount != changes.size()) {
+                throw unavailable();
             }
-            throw unavailable();
-        } catch (RestClientException exception) {
-            throw unavailable();
+
+            return Optional.of(updatedCount);
+
+        } catch (ApiException exception) {
+            if (exception.getStatus() == 409) {
+                return Optional.empty();
+            }
+
+            throw exception;
         }
     }
 
-    private static String errorMessage(
-            RestClientResponseException exception,
-            int status
+    private <T> T send(
+            Object request,
+            String operation,
+            Class<T> responseType
     ) {
         try {
-            ErrorBody error = exception.getResponseBodyAs(ErrorBody.class);
-            if (error != null && error.message() != null && !error.message().isBlank()) {
-                return error.message();
+            Object response = template.marshalSendAndReceive(
+                    request,
+                    new SoapActionCallback(NAMESPACE + operation)
+            );
+
+            if (!responseType.isInstance(response)) {
+                throw unavailable();
             }
-        } catch (Exception ignored) {
+
+            return responseType.cast(response);
+
+        } catch (ApiException exception) {
+            int status = exception.getStatus();
+
+            if (status == 404 || status == 409 || status == 422) {
+                throw exception;
+            }
+
+            throw unavailable();
+
+        } catch (WebServiceClientException | XmlMappingException exception) {
+            throw unavailable();
         }
-        return status == 404
-                ? "Worker or organization not found"
-                : "Indexed salary violates constraints";
     }
 
     private static ApiException unavailable() {
@@ -173,8 +194,5 @@ public final class WorkersClient {
                 503,
                 "Workers service unavailable or returned an invalid response"
         );
-    }
-
-    private record ErrorBody(int status, String message) {
     }
 }

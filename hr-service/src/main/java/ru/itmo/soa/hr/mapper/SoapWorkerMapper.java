@@ -4,9 +4,12 @@ import org.springframework.stereotype.Component;
 import ru.itmo.soa.contracts.common.Coordinates;
 import ru.itmo.soa.contracts.common.Person;
 import ru.itmo.soa.contracts.common.Worker;
+import ru.itmo.soa.hr.dto.CoordinatesDto;
+import ru.itmo.soa.hr.dto.PersonDto;
 import ru.itmo.soa.hr.dto.WorkerDto;
 
 import javax.xml.datatype.DatatypeFactory;
+import java.time.LocalDate;
 
 @Component
 public final class SoapWorkerMapper {
@@ -40,5 +43,28 @@ public final class SoapWorkerMapper {
         }
 
         return worker;
+    }
+
+    public WorkerDto fromSoap(Worker worker) {
+        var coordinates = worker.getCoordinates();
+        var person = worker.getPerson();
+
+        return new WorkerDto(
+                worker.getId(),
+                worker.getName(),
+                new CoordinatesDto(
+                        coordinates.getX(),
+                        coordinates.getY()
+                ),
+                LocalDate.parse(worker.getCreationDate().toXMLFormat()),
+                worker.getSalary(),
+                worker.getPosition(),
+                worker.getStatus(),
+                person == null ? null : new PersonDto(
+                        person.getPassportID(),
+                        person.getEyeColor(),
+                        person.getNationality()
+                )
+        );
     }
 }

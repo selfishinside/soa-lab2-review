@@ -1,7 +1,6 @@
 package ru.itmo.soa.hr.config;
 
 import java.io.InputStream;
-import java.net.URI;
 import java.net.http.HttpClient;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,53 +11,42 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.web.client.RestClient;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.oxm.jaxb.Jaxb2Marshaller;
+import org.springframework.ws.client.core.WebServiceTemplate;
+import org.springframework.ws.transport.http.JdkHttpClientMessageSender;
+import ru.itmo.soa.hr.exception.WorkersSoapFaultResolver;
 
 @Configuration
 public class WorkersClientConfiguration {
 
     @Bean
-    public RestClient workersRestClient() throws Exception {
+    public WebServiceTemplate workersWebServiceTemplate(
+            Jaxb2Marshaller marshaller,
+            WorkersSoapFaultResolver faultResolver,
+            @Value("${workers.soap.url}") String url
+    ) throws Exception {
+
         HttpClient.Builder httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(5))
                 .followRedirects(HttpClient.Redirect.NEVER);
 
         configureTrustStore(httpClient);
 
-        JdkClientHttpRequestFactory requestFactory =
-                new JdkClientHttpRequestFactory(httpClient.build());
+        JdkHttpClientMessageSender sender =
+                new JdkHttpClientMessageSender(httpClient.build());
 
-        requestFactory.setReadTimeout(Duration.ofSeconds(5));
+        sender.setRequestTimeout(Duration.ofSeconds(15));
 
-        String token = System.getenv("WORKERS_INTERNAL_TOKEN");
+        WebServiceTemplate template = new WebServiceTemplate();
 
-        if (token == null || token.isBlank()) {
-            throw new IllegalStateException(
-                    "WORKERS_INTERNAL_TOKEN is not configured"
-            );
-        }
+        template.setMarshaller(marshaller);
+        template.setUnmarshaller(marshaller);
+        template.setMessageSender(sender);
+        template.setDefaultUri(url);
+        template.setFaultMessageResolver(faultResolver);
 
-        return RestClient.builder()
-                .requestFactory(requestFactory)
-                .defaultHeader("X-Internal-Token", token)
-                .build();
-    }
-
-    @Bean
-    public URI workersBaseUri(
-            @Value("${workers.base.url}") String url
-    ) {
-        URI baseUri = URI.create(url);
-
-        if (!"https".equals(baseUri.getScheme())) {
-            throw new IllegalArgumentException(
-                    "workers.base.url must use HTTPS"
-            );
-        }
-
-        return baseUri;
+        return template;
     }
 
     private static void configureTrustStore(HttpClient.Builder httpClient) throws Exception {

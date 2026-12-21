@@ -1,0 +1,32 @@
+%dw 2.0
+// namespaces
+ns ns0 http://schemas.xmlsoap.org/soap/envelope/
+ns ns2 urn:soa:common:v1
+ns ns1 urn:soa:workers:mule:v1
+
+type auto_4ea6ce75_bd72_44da_9ee5_34406569f551_Output_Payload = {|
+  ns0#Envelope: {|
+    ns0#Body: {|
+      ns1#UpdateSalaryResponse: {|
+        ns1#worker: {|
+          ns2#id: Any, 
+          ns2#name: Any, 
+          ns2#coordinates: {|
+            ns2#x: Any, 
+            ns2#y: Any
+          |}, 
+          ns2#creationDate: Any, 
+          ns2#salary: Any, 
+          ns2#position: Any, 
+          ns2#status: Any, 
+          ns2#person: {|
+            ns2#passportID: Any, 
+            ns2#eyeColor: Any, 
+            ns2#nationality: Any
+          |} | Null
+        |}
+      |}
+    |}
+  |}
+|}
+
