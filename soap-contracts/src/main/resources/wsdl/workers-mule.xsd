@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:common="urn:soa:common:v1"
+           xmlns:tns="urn:soa:workers:mule:v1"
+           targetNamespace="urn:soa:workers:mule:v1"
+           elementFormDefault="qualified">
+
+    <xs:import namespace="urn:soa:common:v1"
+               schemaLocation="common.xsd"/>
+
+    <xs:complexType name="SalaryEntry">
+        <xs:sequence>
+            <xs:element name="workerId" type="xs:long"/>
+            <xs:element name="salary" type="xs:long"/>
+        </xs:sequence>
+    </xs:complexType>
+
+
+    <xs:element name="GetWorkerRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="workerId" type="xs:long"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="GetWorkerResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="worker" type="common:Worker"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+
+    <xs:element name="UpdateSalaryRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="workerId" type="xs:long"/>
+                <xs:element name="expectedSalary" type="xs:long"/>
+                <xs:element name="newSalary" type="xs:long"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="UpdateSalaryResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="worker" type="common:Worker"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="GetOrganizationSalariesRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="organizationId" type="xs:long"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="GetOrganizationSalariesResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="salary"
+                            type="tns:SalaryEntry"
+                            minOccurs="0"
+                            maxOccurs="unbounded"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+
+    <xs:element name="UpdateOrganizationSalariesRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="organizationId" type="xs:long"/>
+                <xs:element name="change"
+                            type="common:SalaryChange"
+                            minOccurs="0"
+                            maxOccurs="unbounded"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="UpdateOrganizationSalariesResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="updatedCount" type="xs:long"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+</xs:schema>

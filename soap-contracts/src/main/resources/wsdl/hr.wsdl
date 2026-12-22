@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wsdl:definitions
+        xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+        xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+        xmlns:xs="http://www.w3.org/2001/XMLSchema"
+        xmlns:tns="urn:soa:hr:v1"
+        xmlns:common="urn:soa:common:v1"
+        targetNamespace="urn:soa:hr:v1"
+        name="HrService">
+
+    <wsdl:types>
+        <xs:schema>
+            <xs:import namespace="urn:soa:hr:v1"
+                       schemaLocation="hr.xsd"/>
+            <xs:import namespace="urn:soa:common:v1"
+                       schemaLocation="common.xsd"/>
+        </xs:schema>
+    </wsdl:types>
+
+
+    <wsdl:message name="IndexWorkerSalaryRequest">
+        <wsdl:part name="parameters"
+                   element="tns:IndexWorkerSalaryRequest"/>
+    </wsdl:message>
+
+    <wsdl:message name="IndexWorkerSalaryResponse">
+        <wsdl:part name="parameters"
+                   element="tns:IndexWorkerSalaryResponse"/>
+    </wsdl:message>
+
+    <wsdl:message name="IndexOrganizationSalaryRequest">
+        <wsdl:part name="parameters"
+                   element="tns:IndexOrganizationSalaryRequest"/>
+    </wsdl:message>
+
+    <wsdl:message name="IndexOrganizationSalaryResponse">
+        <wsdl:part name="parameters"
+                   element="tns:IndexOrganizationSalaryResponse"/>
+    </wsdl:message>
+
+    <wsdl:message name="ServiceFault">
+        <wsdl:part name="fault"
+                   element="common:ServiceFault"/>
+    </wsdl:message>
+
+
+    <wsdl:portType name="HrPortType">
+
+        <wsdl:operation name="indexWorkerSalary">
+            <wsdl:input message="tns:IndexWorkerSalaryRequest"/>
+            <wsdl:output message="tns:IndexWorkerSalaryResponse"/>
+            <wsdl:fault name="ServiceFault" message="tns:ServiceFault"/>
+        </wsdl:operation>
+
+        <wsdl:operation name="indexOrganizationSalary">
+            <wsdl:input message="tns:IndexOrganizationSalaryRequest"/>
+            <wsdl:output message="tns:IndexOrganizationSalaryResponse"/>
+            <wsdl:fault name="ServiceFault" message="tns:ServiceFault"/>
+        </wsdl:operation>
+
+    </wsdl:portType>
+
+
+    <wsdl:binding name="HrSoapBinding" type="tns:HrPortType">
+
+        <soap:binding style="document"
+                      transport="http://schemas.xmlsoap.org/soap/http"/>
+
+        <wsdl:operation name="indexWorkerSalary">
+            <soap:operation soapAction="urn:soa:hr:v1:indexWorkerSalary"/>
+
+            <wsdl:input>
+                <soap:body use="literal"/>
+            </wsdl:input>
+
+            <wsdl:output>
+                <soap:body use="literal"/>
+            </wsdl:output>
+
+            <wsdl:fault name="ServiceFault">
+                <soap:fault name="ServiceFault" use="literal"/>
+            </wsdl:fault>
+        </wsdl:operation>
+
+        <wsdl:operation name="indexOrganizationSalary">
+            <soap:operation soapAction="urn:soa:hr:v1:indexOrganizationSalary"/>
+
+            <wsdl:input>
+                <soap:body use="literal"/>
+            </wsdl:input>
+
+            <wsdl:output>
+                <soap:body use="literal"/>
+            </wsdl:output>
+
+            <wsdl:fault name="ServiceFault">
+                <soap:fault name="ServiceFault" use="literal"/>
+            </wsdl:fault>
+        </wsdl:operation>
+
+    </wsdl:binding>
+
+
+    <wsdl:service name="HrService">
+        <wsdl:port name="HrSoapPort" binding="tns:HrSoapBinding">
+            <soap:address location="https://localhost:8543/hr/ws"/>
+        </wsdl:port>
+    </wsdl:service>
+
+</wsdl:definitions>

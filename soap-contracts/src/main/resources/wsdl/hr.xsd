@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:common="urn:soa:common:v1"
+           targetNamespace="urn:soa:hr:v1"
+           elementFormDefault="qualified">
+
+    <xs:import namespace="urn:soa:common:v1"
+               schemaLocation="common.xsd"/>
+
+    <xs:element name="IndexWorkerSalaryRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="workerId" type="xs:int"/>
+                <xs:element name="coefficient" type="xs:decimal"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="IndexWorkerSalaryResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="worker" type="common:Worker"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="IndexOrganizationSalaryRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="organizationId" type="xs:long"/>
+                <xs:element name="coefficient" type="xs:decimal"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="IndexOrganizationSalaryResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="orgId" type="xs:long"/>
+                <xs:element name="coeff" type="xs:decimal"/>
+                <xs:element name="updatedCount" type="xs:long"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+</xs:schema>

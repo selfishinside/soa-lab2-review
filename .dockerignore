@@ -16,3 +16,8 @@
 !docs/**
 !scripts/frontend-server.mjs
 !infra/docker/frontend.Dockerfile
+!hr-rest-adapter/target/hr-rest-adapter.jar
+!infra/docker/mule.Dockerfile
+!infra/docker/mule-entrypoint.sh
+!.runtime/downloads/mule-standalone-4.12.0.tar.gz
+!.runtime/lab4-mule/mule-esb-kernel.jar

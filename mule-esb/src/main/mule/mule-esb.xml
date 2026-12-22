@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:tls="http://www.mulesoft.org/schema/mule/tls"
+	xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/tls http://www.mulesoft.org/schema/mule/tls/current/mule-tls.xsd">
+	<http:listener-config name="HTTP_Listener_config" doc:name="HTTP Listener config" doc:id="1bcb775a-1d78-497a-af94-de8f3d76ab42" >
+		<http:listener-connection host="0.0.0.0" port="8081" protocol="HTTPS">
+			<tls:context >
+				<tls:key-store type="pkcs12" path="${MULE_KEYSTORE_PATH}" alias="mule-esb" keyPassword="${MULE_KEYSTORE_PASSWORD}" password="${MULE_KEYSTORE_PASSWORD}" />
+			</tls:context>
+		</http:listener-connection>
+	</http:listener-config>
+	<http:request-config name="Workers_HTTP_Config" doc:name="HTTP Request configuration" doc:id="bd2fbd86-d581-4dc9-9d98-ec4aaba015c7" >
+		<http:request-connection protocol="HTTPS" host="${MULE_GATEWAY_HOST}" port="${MULE_GATEWAY_PORT}" >
+			<tls:context >
+				<tls:trust-store path="${MULE_TRUSTSTORE_PATH}" password="${MULE_TRUSTSTORE_PASSWORD}" type="pkcs12" />
+			</tls:context>
+		</http:request-connection>
+	</http:request-config>
+	<sub-flow name="get-worker-subflow" doc:id="f3306ccb-cd29-41a7-a960-9951b870b444" >
+		<set-variable
+				doc:name="Extract Worker ID"
+				variableName="workerId"
+				value="#[output application/java --- payload.Envelope.Body.GetWorkerRequest.workerId as Number]"/>
+		<http:request method="GET" doc:name="Request Worker" doc:id="abe68fb8-bb2c-4a94-9914-20fc36f4d8a9" path="/api/v1/workers/{id}" config-ref="Workers_HTTP_Config">
+			<http:body ><![CDATA[#[null]]]></http:body>
+			<http:uri-params ><![CDATA[#[output application/java
+---
+{
+	id: vars.workerId as String
+}]]]></http:uri-params>
+		</http:request>
+		<set-payload doc:name="Transform Payload" value='#[%dw 2.0&#13;&#10;output text/xml with xml skipNullOn="everywhere"&#13;&#10;&#13;&#10;ns soap http://schemas.xmlsoap.org/soap/envelope/&#13;&#10;ns wm urn:soa:workers:mule:v1&#13;&#10;ns common urn:soa:common:v1&#13;&#10;&#13;&#10;---&#13;&#10;soap#Envelope: {&#13;&#10;    soap#Body: {&#13;&#10;        wm#GetWorkerResponse: {&#13;&#10;            wm#worker: {&#13;&#10;                common#id: payload.id,&#13;&#10;                common#name: payload.name,&#13;&#10;                common#coordinates: {&#13;&#10;                    common#x: payload.coordinates.x,&#13;&#10;                    common#y: payload.coordinates.y&#13;&#10;                },&#13;&#10;                common#creationDate: payload.creationDate,&#13;&#10;                common#salary: payload.salary,&#13;&#10;                common#position: payload.position,&#13;&#10;                common#status: payload.status,&#13;&#10;                common#person: if (payload.person != null) {&#13;&#10;                    common#passportID: payload.person.passportID,&#13;&#10;                    common#eyeColor: payload.person.eyeColor,&#13;&#10;                    common#nationality: payload.person.nationality&#13;&#10;                } else null&#13;&#10;            }&#13;&#10;        }&#13;&#10;    }&#13;&#10;}]'/>
+	</sub-flow>
+	<sub-flow name="update-salary-subflow" doc:id="4ea6ce75-bd72-44da-9ee5-34406569f551" >
+		<set-variable value="#[output application/java --- payload.Envelope.Body.UpdateSalaryRequest.workerId as Number]" doc:name="Extract Worker ID" doc:id="8631615b-caad-4e85-885a-08f9d84edd58" variableName="workerId"/>
+		<set-variable value="#[output application/java --- payload.Envelope.Body.UpdateSalaryRequest.expectedSalary as Number]" doc:name="Extract Expected Salary" doc:id="1a790bc8-4e9f-4723-9362-1bd4c31fa1e4" variableName="expectedSalary"/>
+		<set-variable value="#[output application/java --- payload.Envelope.Body.UpdateSalaryRequest.newSalary as Number]" doc:name="Extract New Salary" doc:id="02bb946d-574a-496c-8098-3a54d7b3aa25" variableName="newSalary"/>
+		<http:request method="PUT" doc:name="Update Worker Salary" doc:id="4775430a-0016-4bd6-9414-cba6a63a9eb3" config-ref="Workers_HTTP_Config" path="/api/v1/internal/workers/{id}/salary">
+			<http:body ><![CDATA[#[null]]]></http:body>
+			<http:headers ><![CDATA[#[output application/java
+---
+{
+	"X-Internal-Token" : Mule::p("WORKERS_INTERNAL_TOKEN")
+}]]]></http:headers>
+			<http:uri-params ><![CDATA[#[output application/java
+---
+{
+	id : vars.workerId as String
+}]]]></http:uri-params>
+			<http:query-params ><![CDATA[#[output application/java
+---
+{
+	expected : vars.expectedSalary as String,
+	value : vars.newSalary as String
+}]]]></http:query-params>
+		</http:request>
+		<set-payload doc:name="Transform Payload" value='#[%dw 2.0&#13;&#10;output text/xml with xml skipNullOn="everywhere"&#13;&#10;&#13;&#10;ns soap http://schemas.xmlsoap.org/soap/envelope/&#13;&#10;ns wm urn:soa:workers:mule:v1&#13;&#10;ns common urn:soa:common:v1&#13;&#10;&#13;&#10;---&#13;&#10;soap#Envelope: {&#13;&#10;    soap#Body: {&#13;&#10;        wm#UpdateSalaryResponse: {&#13;&#10;            wm#worker: {&#13;&#10;                common#id: payload.id,&#13;&#10;                common#name: payload.name,&#13;&#10;                common#coordinates: {&#13;&#10;                    common#x: payload.coordinates.x,&#13;&#10;                    common#y: payload.coordinates.y&#13;&#10;                },&#13;&#10;                common#creationDate: payload.creationDate,&#13;&#10;                common#salary: payload.salary,&#13;&#10;                common#position: payload.position,&#13;&#10;                common#status: payload.status,&#13;&#10;                common#person: if (payload.person != null) {&#13;&#10;                    common#passportID: payload.person.passportID,&#13;&#10;                    common#eyeColor: payload.person.eyeColor,&#13;&#10;                    common#nationality: payload.person.nationality&#13;&#10;                } else null&#13;&#10;            }&#13;&#10;        }&#13;&#10;    }&#13;&#10;}]'/>
+	</sub-flow>
+	<sub-flow name="get-organization-salaries-subflow" doc:id="aec502e8-13a5-4c20-a5f9-bfa484e32490" >
+		<set-variable value="#[output application/java --- payload.Envelope.Body.GetOrganizationSalariesRequest.organizationId as Number]" doc:name="Extract Organization ID" doc:id="47f15e84-08e7-4e58-b053-f16e0921428c" variableName="organizationId"/>
+		<http:request method="GET" doc:name="Request Organization Salaries" doc:id="70fce759-27c6-4c96-b516-f058d346c853" config-ref="Workers_HTTP_Config" path="/api/v1/internal/organizations/{id}/salaries">
+			<http:body ><![CDATA[#[null]]]></http:body>
+			<http:headers ><![CDATA[#[output application/java
+---
+{
+    "X-Internal-Token": Mule::p("WORKERS_INTERNAL_TOKEN")
+}]]]></http:headers>
+			<http:uri-params ><![CDATA[#[output application/java
+---
+{
+	id : vars.organizationId as String
+}]]]></http:uri-params>
+		</http:request>
+		<set-payload doc:name="Transform Payload" value="#[%dw 2.0&#13;&#10;output text/xml&#13;&#10;&#13;&#10;ns soap http://schemas.xmlsoap.org/soap/envelope/&#13;&#10;ns wm urn:soa:workers:mule:v1&#13;&#10;&#13;&#10;---&#13;&#10;soap#Envelope: {&#13;&#10;    soap#Body: {&#13;&#10;        wm#GetOrganizationSalariesResponse:&#13;&#10;            payload mapObject ((salary, workerId) -&gt; {&#13;&#10;                wm#salary: {&#13;&#10;                    wm#workerId: workerId as String,&#13;&#10;                    wm#salary: salary&#13;&#10;                }&#13;&#10;            })&#13;&#10;    }&#13;&#10;}]"/>
+	</sub-flow>
+	<sub-flow name="update-organization-salaries-subflow" doc:id="73e3c196-23e6-45a7-a12f-a86f21a06c5c" >
+		<set-variable value="#[output application/java --- payload.Envelope.Body.UpdateOrganizationSalariesRequest.organizationId as Number]" doc:name="Extract Organization ID" doc:id="2fb7fc8d-a43a-43bd-b01f-637e874e10e6" variableName="organizationId"/>
+		<set-payload doc:name="Transform Payload" value="#[%dw 2.0&#13;&#10;output application/json&#13;&#10;---&#13;&#10;payload.Envelope.Body.UpdateOrganizationSalariesRequest.*change&#13;&#10;    map ((change) -&gt; {&#13;&#10;        workerId: change.workerId as Number,&#13;&#10;        expectedSalary: change.expectedSalary as Number,&#13;&#10;        newSalary: change.newSalary as Number&#13;&#10;    })]"/>
+		<http:request method="PUT" doc:name="Update Organization Salaries" doc:id="761bcb88-f578-49c3-a365-5c6837e69782" config-ref="Workers_HTTP_Config" path="/api/v1/internal/organizations/{id}/salaries">
+			<http:headers ><![CDATA[#[output application/java
+---
+{
+    "X-Internal-Token": Mule::p("WORKERS_INTERNAL_TOKEN"),
+    "Content-Type": "application/json"
+}]]]></http:headers>
+			<http:uri-params ><![CDATA[#[output application/java
+---
+{
+	id : vars.organizationId as String
+}]]]></http:uri-params>
+		</http:request>
+		<set-payload doc:name="Transform Payload" value="#[%dw 2.0&#13;&#10;output text/xml&#13;&#10;&#13;&#10;ns soap http://schemas.xmlsoap.org/soap/envelope/&#13;&#10;ns wm urn:soa:workers:mule:v1&#13;&#10;&#13;&#10;---&#13;&#10;soap#Envelope: {&#13;&#10;    soap#Body: {&#13;&#10;        wm#UpdateOrganizationSalariesResponse: {&#13;&#10;            wm#updatedCount: payload as Number&#13;&#10;        }&#13;&#10;    }&#13;&#10;}]"/>
+	</sub-flow>
+	<flow name="workers-soap-flow" doc:id="7a245a5d-d029-495f-aa57-9c5b71133e6d" >
+		<http:listener doc:name="Receive SOAP Request" doc:id="08d2f4a1-f1b9-4c67-ba5e-1227c0ffa3af" config-ref="HTTP_Listener_config" path="/soap/workers" allowedMethods="POST">
+			<http:error-response statusCode="500" >
+				<http:body ><![CDATA[#[payload]]]></http:body>
+			</http:error-response>
+		</http:listener>
+		<choice doc:name="Route SOAP Operation" doc:id="22f7bb46-85f1-43f8-872e-baece8588274" >
+			<when expression="#[payload.Envelope.Body.GetWorkerRequest?]">
+				<flow-ref doc:name="Get Worker" doc:id="1e6b456b-b7df-4844-a071-36d86aa65656" name="get-worker-subflow"/>
+			</when>
+			<when expression="#[payload.Envelope.Body.UpdateSalaryRequest?]">
+				<flow-ref doc:name="Update Salary" doc:id="7c1e0911-d7fb-4620-a39e-9f102c9b8a17" name="update-salary-subflow"/>
+			</when>
+			<when expression="#[payload.Envelope.Body.GetOrganizationSalariesRequest?]">
+				<flow-ref doc:name="Get Organization Salaries" doc:id="b66de635-d611-490e-8d81-68fda1457620" name="get-organization-salaries-subflow"/>
+			</when>
+			<when expression="#[payload.Envelope.Body.UpdateOrganizationSalariesRequest?]">
+				<flow-ref doc:name="Update Organization Salaries" doc:id="354f6076-a81e-4b1e-b70b-f13ec0da72d1" name="update-organization-salaries-subflow"/>
+			</when>
+			<otherwise >
+				<raise-error doc:name="Unsupported SOAP Operation" doc:id="be5e3550-8b35-426b-b475-528ef4fa5425" type="APP:UNSUPPORTED_OPERATION" description="Unsupported SOAP operation"/>
+			</otherwise>
+		</choice>
+		<error-handler >
+			<on-error-propagate enableNotifications="true" logException="true" doc:name="Build SOAP Fault" doc:id="830843e0-9f88-47d9-826b-4c2a46022d31" type="ANY">
+				<set-payload doc:name="Transform Payload" value='#[%dw 2.0&#13;&#10;output text/xml&#13;&#10;&#13;&#10;ns soap http://schemas.xmlsoap.org/soap/envelope/&#13;&#10;ns common urn:soa:common:v1&#13;&#10;&#13;&#10;var status = error.errorMessage.attributes.statusCode default&#13;&#10;    (if (error.errorType.identifier == "UNSUPPORTED_OPERATION") 400&#13;&#10;    else if (error.errorType.identifier == "CONNECTIVITY"&#13;&#10;        or error.errorType.identifier == "TIMEOUT") 503&#13;&#10;    else 500)&#13;&#10;&#13;&#10;var restBody = error.errorMessage.payload default {}&#13;&#10;&#13;&#10;var message = if (status &gt;= 500)&#13;&#10;    "Service unavailable or internal error"&#13;&#10;else if (restBody is Object)&#13;&#10;    restBody.message default error.description&#13;&#10;else&#13;&#10;    error.description&#13;&#10;&#13;&#10;---&#13;&#10;soap#Envelope: {&#13;&#10;    soap#Body: {&#13;&#10;        soap#Fault: {&#13;&#10;            faultcode: if (status &gt;= 500)&#13;&#10;                "soap:Server"&#13;&#10;            else&#13;&#10;                "soap:Client",&#13;&#10;            faultstring: message,&#13;&#10;            detail: {&#13;&#10;                common#ServiceFault: {&#13;&#10;                    common#status: status,&#13;&#10;                    common#message: message&#13;&#10;                }&#13;&#10;            }&#13;&#10;        }&#13;&#10;    }&#13;&#10;}]'/>
+			</on-error-propagate>
+		</error-handler>
+	</flow>
+</mule>

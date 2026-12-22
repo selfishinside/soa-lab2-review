@@ -1,8 +1,8 @@
-name: Lab3 CI/CD
+name: Lab4 CI/CD
 
 on:
   push:
-    branches: [lab3, main]
+    branches: [lab4, main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -31,6 +31,15 @@ jobs:
       - name: Save Java 11 path
         run: echo "JAVA11_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
 
+      - name: Setup Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Save Java 17 path
+        run: echo "JAVA17_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+
       - name: Setup Java 21
         uses: actions/setup-java@v5
         with:
@@ -46,6 +55,8 @@ jobs:
           bash -n scripts/build-images.sh
           bash -n scripts/prepare-docker.sh
           sh -n infra/docker/workers-entrypoint.sh
+          sh -n infra/docker/mule-entrypoint.sh
+          python3 -m py_compile scripts/prepare-mule-artifact.py
           node --check scripts/frontend-server.mjs
 
       - name: Build Docker images
@@ -60,6 +71,11 @@ jobs:
 
           sudo chgrp 1000 .runtime/lab3-tls/server.key
           chmod 640 .runtime/lab3-tls/server.key
+
+          sudo chgrp 10001 .runtime/lab4-tls/mule-server.p12
+          sudo chgrp 10001 .runtime/lab4-tls/hr-rest-adapter.p12
+          chmod 640 .runtime/lab4-tls/mule-server.p12
+          chmod 640 .runtime/lab4-tls/hr-rest-adapter.p12
 
       - name: Validate Compose configuration
         run: docker compose config --quiet
@@ -90,6 +106,30 @@ jobs:
 
           python3 -c 'import json; assert json.load(open("/tmp/hr-response.json"))["message"] == "Worker not found"'
 
+      - name: Verify salary indexing
+        run: |
+          WORKER_ID=$(curl -fsS \
+            --cacert .runtime/lab3-tls/server.crt \
+            -H 'Content-Type: application/json' \
+            -X POST https://localhost:8443/api/v1/workers \
+            -d '{"name":"CI Worker","coordinates":{"x":24,"y":200},"salary":1000,"position":"HEAD_OF_DIVISION","status":"RECOMMENDED_FOR_PROMOTION","person":{"passportID":"1234567890","eyeColor":"YELLOW","nationality":"THAILAND"}}' \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+
+          curl -fsS \
+            --cacert .runtime/lab3-tls/server.crt \
+            -X POST "https://localhost:8443/hr/index/$WORKER_ID/1.1" \
+            | python3 -c 'import json,sys; assert json.load(sys.stdin)["salary"] == 1100'
+
+          curl -fsS \
+            --cacert .runtime/lab3-tls/server.crt \
+            -X POST https://localhost:8443/hr/index/all/1/1.1 \
+            | python3 -c 'import json,sys; assert json.load(sys.stdin)["updatedCount"] == 1'
+
+          curl -fsS \
+            --cacert .runtime/lab3-tls/server.crt \
+            "https://localhost:8443/api/v1/workers/$WORKER_ID" \
+            | python3 -c 'import json,sys; assert json.load(sys.stdin)["salary"] == 1210'
+
       - name: Package Docker images
         run: |
           mkdir -p "$RUNNER_TEMP/release"
@@ -100,6 +140,8 @@ jobs:
             soa-lab3/workers-service:local \
             soa-lab3/api-gateway:local \
             soa-lab3/hr-service:local \
+            soa-lab3/hr-rest-adapter:local \
+            soa-lab3/mule-esb:local \
             soa-lab3/frontend:local \
             | gzip -1 > "$RUNNER_TEMP/release/images.tar.gz"
 
@@ -136,7 +178,7 @@ jobs:
     name: Deploy to VPS
     needs: build
 
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' || github.ref == 'refs/heads/lab3' && github.event_name == 'workflow_dispatch'
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/lab4')
 
     runs-on: ubuntu-24.04
     timeout-minutes: 35

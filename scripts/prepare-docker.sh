@@ -68,4 +68,73 @@ done
 
 openssl x509 -in "$TLS_DIR/server.crt" -noout -checkend 0
 
+
+LAB4_TLS_DIR=".runtime/lab4-tls"
+mkdir -p "$LAB4_TLS_DIR"
+
+generate_keystore() {
+    local name="$1"
+    local aliases="$2"
+    local alias="$name"
+    if [ "$name" = "mule-server" ]; then alias="mule-esb"; fi
+
+    if [ ! -f "$LAB4_TLS_DIR/$name.p12" ]; then
+        keytool -genkeypair \
+            -alias "$alias" \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 365 \
+            -dname "CN=$name" \
+            -ext "SAN=$aliases" \
+            -storetype PKCS12 \
+            -keystore "$LAB4_TLS_DIR/$name.p12" \
+            -storepass changeit \
+            -keypass changeit
+    fi
+
+    keytool -exportcert -rfc \
+        -alias "$alias" \
+        -keystore "$LAB4_TLS_DIR/$name.p12" \
+        -storepass changeit \
+        -file "$LAB4_TLS_DIR/$name.crt"
+
+    openssl x509 \
+        -in "$LAB4_TLS_DIR/$name.crt" \
+        -noout -checkend 0
+
+    chmod 644 "$LAB4_TLS_DIR/$name.crt"
+}
+
+echo "Preparing Lab4 TLS certificates"
+
+generate_keystore mule-server \
+    "dns:mule-esb,dns:localhost,dns:host.docker.internal,ip:127.0.0.1"
+
+
+generate_keystore hr-rest-adapter \
+    "dns:hr-rest-adapter,dns:localhost,ip:127.0.0.1"
+
+TRUST_TMP="$(mktemp -d "$LAB4_TLS_DIR/.truststore.XXXXXX")"
+
+for name in gateway mule-server hr-rest-adapter; do
+    cert="$LAB4_TLS_DIR/$name.crt"
+
+    if [ "$name" = "gateway" ]; then
+        cert="$TLS_DIR/server.crt"
+    fi
+
+    keytool -importcert -noprompt \
+        -alias "$name" \
+        -file "$cert" \
+        -keystore "$TRUST_TMP/truststore.p12" \
+        -storetype PKCS12 \
+        -storepass changeit
+done
+
+mv "$TRUST_TMP/truststore.p12" "$LAB4_TLS_DIR/truststore.p12"
+rmdir "$TRUST_TMP"
+
+chmod 644 "$LAB4_TLS_DIR/truststore.p12"
+
+
 echo "Environment ready"

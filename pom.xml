@@ -6,6 +6,8 @@
   <version>1.0.0</version>
   <packaging>pom</packaging>
   <modules>
+    <module>hr-rest-adapter</module>
+    <module>soap-contracts</module>
     <module>workers-service</module>
     <module>hr-service</module>
     <module>config-server</module>

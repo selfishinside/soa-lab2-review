@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wsdl:definitions
+        xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+        xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+        xmlns:xs="http://www.w3.org/2001/XMLSchema"
+        xmlns:tns="urn:soa:workers:mule:v1"
+        xmlns:common="urn:soa:common:v1"
+        targetNamespace="urn:soa:workers:mule:v1"
+        name="WorkersMuleService">
+
+    <wsdl:types>
+        <xs:schema>
+            <xs:import namespace="urn:soa:workers:mule:v1"
+                       schemaLocation="workers-mule.xsd"/>
+            <xs:import namespace="urn:soa:common:v1"
+                       schemaLocation="common.xsd"/>
+        </xs:schema>
+    </wsdl:types>
+
+
+    <wsdl:message name="GetWorkerRequest">
+        <wsdl:part name="parameters" element="tns:GetWorkerRequest"/>
+    </wsdl:message>
+
+    <wsdl:message name="GetWorkerResponse">
+        <wsdl:part name="parameters" element="tns:GetWorkerResponse"/>
+    </wsdl:message>
+
+    <wsdl:message name="UpdateSalaryRequest">
+        <wsdl:part name="parameters" element="tns:UpdateSalaryRequest"/>
+    </wsdl:message>
+
+    <wsdl:message name="UpdateSalaryResponse">
+        <wsdl:part name="parameters" element="tns:UpdateSalaryResponse"/>
+    </wsdl:message>
+
+    <wsdl:message name="GetOrganizationSalariesRequest">
+        <wsdl:part name="parameters"
+                   element="tns:GetOrganizationSalariesRequest"/>
+    </wsdl:message>
+
+    <wsdl:message name="GetOrganizationSalariesResponse">
+        <wsdl:part name="parameters"
+                   element="tns:GetOrganizationSalariesResponse"/>
+    </wsdl:message>
+
+    <wsdl:message name="UpdateOrganizationSalariesRequest">
+        <wsdl:part name="parameters"
+                   element="tns:UpdateOrganizationSalariesRequest"/>
+    </wsdl:message>
+
+    <wsdl:message name="UpdateOrganizationSalariesResponse">
+        <wsdl:part name="parameters"
+                   element="tns:UpdateOrganizationSalariesResponse"/>
+    </wsdl:message>
+
+    <wsdl:message name="ServiceFault">
+        <wsdl:part name="fault" element="common:ServiceFault"/>
+    </wsdl:message>
+
+
+    <wsdl:portType name="WorkersMulePortType">
+
+        <wsdl:operation name="getWorker">
+            <wsdl:input message="tns:GetWorkerRequest"/>
+            <wsdl:output message="tns:GetWorkerResponse"/>
+            <wsdl:fault name="ServiceFault" message="tns:ServiceFault"/>
+        </wsdl:operation>
+
+        <wsdl:operation name="updateSalary">
+            <wsdl:input message="tns:UpdateSalaryRequest"/>
+            <wsdl:output message="tns:UpdateSalaryResponse"/>
+            <wsdl:fault name="ServiceFault" message="tns:ServiceFault"/>
+        </wsdl:operation>
+
+        <wsdl:operation name="getOrganizationSalaries">
+            <wsdl:input message="tns:GetOrganizationSalariesRequest"/>
+            <wsdl:output message="tns:GetOrganizationSalariesResponse"/>
+            <wsdl:fault name="ServiceFault" message="tns:ServiceFault"/>
+        </wsdl:operation>
+
+        <wsdl:operation name="updateOrganizationSalaries">
+            <wsdl:input message="tns:UpdateOrganizationSalariesRequest"/>
+            <wsdl:output message="tns:UpdateOrganizationSalariesResponse"/>
+            <wsdl:fault name="ServiceFault" message="tns:ServiceFault"/>
+        </wsdl:operation>
+
+    </wsdl:portType>
+
+
+    <wsdl:binding name="WorkersMuleSoapBinding"
+                  type="tns:WorkersMulePortType">
+
+        <soap:binding style="document"
+                      transport="http://schemas.xmlsoap.org/soap/http"/>
+
+        <wsdl:operation name="getWorker">
+            <soap:operation soapAction="urn:soa:workers:mule:v1:getWorker"/>
+            <wsdl:input>
+                <soap:body use="literal"/>
+            </wsdl:input>
+            <wsdl:output>
+                <soap:body use="literal"/>
+            </wsdl:output>
+            <wsdl:fault name="ServiceFault">
+                <soap:fault name="ServiceFault" use="literal"/>
+            </wsdl:fault>
+        </wsdl:operation>
+
+        <wsdl:operation name="updateSalary">
+            <soap:operation soapAction="urn:soa:workers:mule:v1:updateSalary"/>
+            <wsdl:input>
+                <soap:body use="literal"/>
+            </wsdl:input>
+            <wsdl:output>
+                <soap:body use="literal"/>
+            </wsdl:output>
+            <wsdl:fault name="ServiceFault">
+                <soap:fault name="ServiceFault" use="literal"/>
+            </wsdl:fault>
+        </wsdl:operation>
+
+        <wsdl:operation name="getOrganizationSalaries">
+            <soap:operation
+                    soapAction="urn:soa:workers:mule:v1:getOrganizationSalaries"/>
+            <wsdl:input>
+                <soap:body use="literal"/>
+            </wsdl:input>
+            <wsdl:output>
+                <soap:body use="literal"/>
+            </wsdl:output>
+            <wsdl:fault name="ServiceFault">
+                <soap:fault name="ServiceFault" use="literal"/>
+            </wsdl:fault>
+        </wsdl:operation>
+
+        <wsdl:operation name="updateOrganizationSalaries">
+            <soap:operation
+                    soapAction="urn:soa:workers:mule:v1:updateOrganizationSalaries"/>
+            <wsdl:input>
+                <soap:body use="literal"/>
+            </wsdl:input>
+            <wsdl:output>
+                <soap:body use="literal"/>
+            </wsdl:output>
+            <wsdl:fault name="ServiceFault">
+                <soap:fault name="ServiceFault" use="literal"/>
+            </wsdl:fault>
+        </wsdl:operation>
+
+    </wsdl:binding>
+
+
+    <wsdl:service name="WorkersMuleService">
+        <wsdl:port name="WorkersMuleSoapPort"
+                   binding="tns:WorkersMuleSoapBinding">
+            <soap:address location="http://localhost:8081/soap/workers"/>
+        </wsdl:port>
+    </wsdl:service>
+
+</wsdl:definitions>

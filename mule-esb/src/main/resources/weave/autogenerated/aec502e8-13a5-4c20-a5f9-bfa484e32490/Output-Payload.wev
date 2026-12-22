@@ -1,0 +1,7 @@
+%dw 2.0
+// namespaces
+ns ns0 http://schemas.xmlsoap.org/soap/envelope/
+ns ns1 urn:soa:workers:mule:v1
+
+type auto_aec502e8_13a5_4c20_a5f9_bfa484e32490_Output_Payload = {| ns0#Envelope: {| ns0#Body: {| ns1#GetOrganizationSalariesResponse: Any |} |} |}
+
